@@ -1,0 +1,111 @@
+/* PitchIQ brand tokens and shared components.
+   Direction: a night game on TV. Navy night sky, chalk-white lines, scoreboard-amber light.
+   Pitch colors are fixed meanings everywhere: fastball blue, breaking red, offspeed teal. */
+
+@font-face { font-family: "Big Shoulders Display"; font-weight: 700; font-display: swap;
+  src: url("fonts/big-shoulders-display-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Big Shoulders Display"; font-weight: 800; font-display: swap;
+  src: url("fonts/big-shoulders-display-latin-800-normal.woff2") format("woff2"); }
+@font-face { font-family: "Archivo"; font-weight: 400; font-display: swap;
+  src: url("fonts/archivo-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Archivo"; font-weight: 500; font-display: swap;
+  src: url("fonts/archivo-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Archivo"; font-weight: 600; font-display: swap;
+  src: url("fonts/archivo-latin-600-normal.woff2") format("woff2"); }
+
+:root {
+  color-scheme: dark;
+  --night: #0A1628;      /* page: the sky over the park */
+  --panel: #12213A;      /* broadcast graphic panels */
+  --panel-2: #1A2D4B;    /* raised panel, inputs */
+  --line: #2A3F60;       /* rules, borders */
+  --chalk: #F2F5F8;      /* primary text, strike zone */
+  --chalk-2: #AFBDD0;    /* secondary text */
+  --chalk-3: #8193AE;    /* tertiary text */
+  --led: #FFB627;        /* scoreboard amber: brand accent, primary actions */
+  --led-ink: #1E1400;    /* text on amber */
+  --led-glow: rgba(255, 182, 39, .45);
+  --fb: #3987E5;         /* fastball */
+  --brk: #E8513F;        /* breaking ball */
+  --off: #13A39B;        /* offspeed */
+  --font-display: "Big Shoulders Display", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --font-body: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --radius: 6px;
+  --wrap: 1180px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--night);
+  color: var(--chalk);
+  font: 400 16px/1.55 var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+/* stadium light towers: two soft cones from the top corners */
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1;
+  background:
+    radial-gradient(60vw 42vh at 8% -8%, rgba(220, 232, 255, .10), transparent 70%),
+    radial-gradient(60vw 42vh at 92% -8%, rgba(220, 232, 255, .08), transparent 70%);
+}
+a { color: var(--led); }
+img { max-width: 100%; }
+h1, h2, h3 {
+  font-family: var(--font-display); font-weight: 800; text-transform: uppercase;
+  letter-spacing: .01em; line-height: .95; margin: 0; text-wrap: balance;
+}
+h1 { font-size: clamp(54px, 7.4vw, 104px); }
+h2 { font-size: clamp(38px, 4.6vw, 60px); }
+h3 { font-size: 26px; line-height: 1.05; }
+p { margin: 0; max-width: 62ch; }
+.lede { font-size: 19px; color: var(--chalk-2); }
+.muted { color: var(--chalk-3); font-size: 14px; }
+.num { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--led); outline-offset: 3px; }
+
+.wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 24px; }
+
+/* nav */
+.nav { position: sticky; top: 0; z-index: 10; background: rgba(10, 22, 40, .86); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line); }
+.nav .wrap { display: flex; align-items: center; gap: 28px; height: 64px; }
+.nav .brand { display: flex; align-items: center; }
+.nav .brand img { height: 30px; display: block; }
+.nav nav { display: flex; gap: 22px; margin-left: auto; align-items: center; }
+.nav nav a { color: var(--chalk-2); text-decoration: none; font-weight: 500; font-size: 15px; }
+.nav nav a:hover, .nav nav a[aria-current="page"] { color: var(--chalk); }
+.nav nav a.btn, .nav nav a.btn:hover { color: var(--led-ink); }
+@media (max-width: 760px) { .nav nav a:not(.btn) { display: none; } }
+
+/* buttons: primary is a broadcast-slanted amber plate */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font: 600 16px var(--font-body); text-decoration: none; cursor: pointer;
+  padding: 12px 22px; border: 0; border-radius: 0; color: var(--led-ink); background: var(--led);
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  transition: filter .15s;
+}
+.btn:hover { filter: brightness(1.08); }
+.btn.ghost { background: transparent; color: var(--chalk); clip-path: none; border: 1px solid var(--line);
+  border-radius: var(--radius); }
+.btn.ghost:hover { border-color: var(--chalk-3); filter: none; }
+.btn.small { padding: 8px 16px; font-size: 14px; }
+
+/* LED scoreboard digits */
+.led, .board .led, .tiles .led { font-family: var(--font-display); font-weight: 800; color: var(--led);
+  text-shadow: 0 0 18px var(--led-glow), 0 0 2px rgba(255, 214, 120, .9); font-variant-numeric: tabular-nums; }
+
+/* pitch-class swatches */
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+.sw.fb { background: var(--fb); } .sw.brk { background: var(--brk); } .sw.off { background: var(--off); }
+
+/* footer */
+.foot { border-top: 1px solid var(--line); margin-top: 96px; padding: 36px 0 48px; }
+.foot .wrap { display: flex; flex-wrap: wrap; gap: 20px 40px; align-items: center; justify-content: space-between; }
+.foot img { height: 26px; display: block; }
+.foot nav { display: flex; gap: 20px; flex-wrap: wrap; }
+.foot nav a { color: var(--chalk-2); text-decoration: none; }
+.foot p { color: var(--chalk-3); font-size: 14px; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

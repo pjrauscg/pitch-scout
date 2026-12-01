@@ -1,0 +1,5 @@
+# Extra packages for the video-charting tool (install on top of requirements.txt):
+#   pip install -r requirements-video.txt
+anthropic>=2.14
+imageio-ffmpeg>=0.6
+opencv-python>=5.1

@@ -1,0 +1,1285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D-III Next-Pitch Scout</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a scout's clipboard. Situation controls in one band, the call (pitch + location) side by side,
+   then the written report and the model scorecard below. */
+:root {
+  color-scheme: light;
+  --bg: #f4f5f3;
+  --surface: #fcfcfb;
+  --ink: #15191c;
+  --ink-2: #4c5459;
+  --ink-3: #7c858a;
+  --line: #dde1de;
+  --accent: #1f4e79;
+  --accent-soft: #e3ecf5;
+  --fb: #2a78d6;  /* series 1 */
+  --brk: #eb6834; /* series 2 */
+  --off: #1baf7a; /* series 3 */
+  --heat: 42, 120, 214;
+  --warn: #fab219;
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #121416; --surface: #1a1d1f; --ink: #eef0ee; --ink-2: #b9c0c3; --ink-3: #848c90;
+    --line: #2d3235; --accent: #8fb8e3; --accent-soft: #1f2d3a;
+    --fb: #3987e5; --brk: #d95926; --off: #199e70; --heat: 86, 158, 240;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121416; --surface: #1a1d1f; --ink: #eef0ee; --ink-2: #b9c0c3; --ink-3: #848c90;
+  --line: #2d3235; --accent: #8fb8e3; --accent-soft: #1f2d3a;
+  --fb: #3987e5; --brk: #d95926; --off: #199e70; --heat: 86, 158, 240;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font-body); }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 24px 20px 56px; display: grid; gap: 20px; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing: .01em; margin: 0; text-wrap: balance; }
+h1 { font-size: 40px; line-height: 1.05; }
+h2 { font-size: 26px; }
+h3 { font-size: 19px; color: var(--ink-2); }
+p { margin: 0; max-width: 68ch; }
+.sub { color: var(--ink-2); }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 14px; align-content: start; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 820px) { .grid2 { grid-template-columns: 1fr; } }
+.chip { font-size: 12px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--ink-2); white-space: nowrap; }
+.chip.real { border-color: var(--fb); color: var(--ink); }
+.chip.assumed { border-color: var(--warn); color: var(--ink); }
+.chip.reported { border-color: var(--off); color: var(--ink); }
+
+/* controls */
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px 18px; }
+.ctl { display: grid; gap: 6px; }
+.ctl > span { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); }
+select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; flex-wrap: wrap; }
+.seg button { font: 500 14px var(--font-body); border: 0; background: transparent; color: var(--ink-2); padding: 6px 10px; cursor: pointer; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+.seg button:disabled { opacity: .35; cursor: not-allowed; }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bases { display: flex; gap: 6px; }
+.bases button { font: 500 13px var(--font-body); padding: 5px 9px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--ink-2); cursor: pointer; }
+.bases button[aria-pressed="true"] { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+
+/* call */
+.call-top { display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+.big { font: 700 46px/1 var(--font-display); }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-weight: 500; color: var(--ink-3); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+td.r, th.r { text-align: right; }
+tr.ens td { font-weight: 600; }
+.bar { position: relative; height: 10px; background: var(--line); border-radius: 0 4px 4px 0; min-width: 60px; }
+.bar > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; }
+.cellbar { display: grid; grid-template-columns: 1fr 44px; gap: 8px; align-items: center; }
+.scroll { overflow-x: auto; }
+
+/* heatmap */
+.heat-wrap { position: relative; display: grid; justify-items: center; gap: 8px; }
+canvas { max-width: 100%; touch-action: none; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--surface); font-size: 12px; padding: 5px 8px; border-radius: 6px; white-space: nowrap; opacity: 0; transition: opacity .1s; }
+@media (prefers-reduced-motion: reduce) { .tip { transition: none; } }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
+
+/* tendency table */
+.stack { display: flex; gap: 2px; height: 14px; min-width: 120px; }
+.stack > i { display: block; height: 100%; }
+.stack > i:first-child { border-radius: 4px 0 0 4px; }
+.stack > i:last-child { border-radius: 0 4px 4px 0; }
+.report ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.stat { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.stat b { display: block; font: 600 24px var(--font-display); }
+.stat span { font-size: 12px; color: var(--ink-3); }
+.note { font-size: 13px; color: var(--ink-2); }
+.best { color: var(--accent); font-weight: 600; }
+details summary { cursor: pointer; color: var(--accent); }
+input[type="text"], input[type="number"] { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%; }
+input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.btn { font: 500 14px var(--font-body); padding: 7px 12px; border-radius: 6px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+.btn.primary { background: var(--accent); color: var(--surface); }
+.btn.quiet { border-color: var(--line); color: var(--ink-2); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#addCard summary { list-style: none; display: flex; align-items: center; gap: 10px; }
+#addCard summary::-webkit-details-marker { display: none; }
+#addCard summary::before { content: "+"; font: 600 22px var(--font-display); color: var(--accent); width: 18px; }
+#addCard details[open] summary::before { content: "–"; }
+.pform { display: grid; gap: 14px; margin-top: 14px; }
+.pform td input, .pform td select { min-width: 80px; }
+.err { color: #d03b3b; }
+.tau { border-top: 1px solid var(--line); padding-top: 12px; max-width: 640px; }
+.tau .tl { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.loading { color: var(--ink-3); }
+
+/* pitch flight overlay */
+.plate { position: relative; width: 300px; max-width: 100%; }
+.plate canvas { display: block; }
+#flight { position: absolute; left: 0; top: 0; pointer-events: none; }
+.flightbar { justify-content: center; gap: 8px; }
+.flightbar .note { min-height: 1.5em; text-align: center; flex-basis: 100%; }
+
+/* hitters + matchup */
+.linkbtn { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
+tr.sel td { background: var(--accent-soft); }
+tr.sel .linkbtn { font-weight: 600; text-decoration: none; }
+.matchup { border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: grid; gap: 12px; }
+.matchup h3 { color: var(--ink); }
+.small { font-size: 12px; color: var(--ink-3); }
+.sec { display: grid; gap: 10px; padding-top: 6px; border-top: 1px solid var(--line); }
+.exportbar { gap: 8px; }
+.print-only { display: none; }
+
+/* report tabs + situational practice */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.tabs button { font: 600 15px var(--font-body); padding: 8px 12px; border: 0; background: none; color: var(--ink-2); border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.panel { display: grid; gap: 14px; }
+.panel[hidden] { display: none; }
+.sitgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 820px) { .sitgrid { grid-template-columns: 1fr; } }
+.sitcard { border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: grid; gap: 10px; align-content: start; }
+.sitcard h3 { color: var(--ink); }
+.sitcard h4 { margin: 0; font: 600 12px var(--font-body); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); }
+.sitcard ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.sitcard .job { border-left: 3px solid var(--accent); padding-left: 10px; }
+.score { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 13px; }
+.score b { font-family: var(--font-mono); }
+
+@media print {
+  :root:root:root {
+    color-scheme: light;
+    --bg: #fff; --surface: #fff; --ink: #15191c; --ink-2: #4c5459; --ink-3: #7c858a; --line: #dde1de;
+    --accent: #1f4e79; --accent-soft: #e3ecf5; --fb: #2a78d6; --brk: #eb6834; --off: #1baf7a; --heat: 42, 120, 214;
+  }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { background: #fff; font-size: 12px; }
+  .no-print, .tip { display: none !important; }
+  .print-only { display: block !important; }
+  .panel[hidden] { display: grid !important; }
+  #panelSit { break-before: page; }
+  .sitcard { break-inside: avoid; }
+  .wrap { max-width: none; padding: 0; gap: 10px; }
+  .card { break-inside: avoid; padding: 10px; }
+  .report, .sec { break-inside: auto; }
+  .matchup, table, tr { break-inside: avoid; }
+  .grid2 { grid-template-columns: 1fr 1fr; }
+  .scroll { overflow: visible; }
+  h1 { font-size: 28px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header style="display:grid;gap:6px">
+    <h1>D-III Next-Pitch Scout</h1>
+    <p class="sub">Predicts the next pitch class and location for the 2026 D-III title-game pitchers (Denison vs. Endicott). Three regression models are trained on 51,000 real Statcast pitches from Max Scherzer and Clayton Kershaw, then fitted to each pitcher's arsenal and to his command in the real game.</p>
+    <div class="row" style="gap:8px">
+      <span class="chip real">Real: title-game play-by-play</span>
+      <span class="chip reported">Reported arsenal</span>
+      <span class="chip assumed">Assumed arsenal</span>
+      <span class="chip">Model output</span>
+      <a class="btn no-print" href="chart.html" style="margin-left:auto;text-decoration:none">Chart pitches from video →</a>
+    </div>
+  </header>
+
+  <section class="card no-print" aria-label="Situation">
+    <div class="controls">
+      <label class="ctl" for="pitcher"><span>Pitcher</span><select id="pitcher"></select></label>
+      <div class="ctl"><span>Batter</span><div class="seg" id="stand"></div></div>
+      <div class="ctl"><span>Balls</span><div class="seg" id="balls"></div></div>
+      <div class="ctl"><span>Strikes</span><div class="seg" id="strikes"></div></div>
+      <div class="ctl"><span>Outs</span><div class="seg" id="outs"></div></div>
+      <div class="ctl"><span>Runners</span><div class="bases" id="bases"></div></div>
+      <div class="ctl"><span>Previous pitch</span><div class="seg" id="prevc"></div></div>
+      <div class="ctl"><span>Previous result</span><div class="seg" id="prevr"></div></div>
+      <div class="ctl"><span>Time through order</span><div class="seg" id="tto"></div></div>
+    </div>
+    <div class="ctl tau">
+      <label for="tau"><span class="tl">Trust in MLB situational patterns</span> <b class="num" id="tauVal"></b></label>
+      <input type="range" id="tau" min="0" max="1" step="0.05">
+      <span class="note" id="tauNote"></span>
+    </div>
+  </section>
+
+  <section class="card no-print" id="addCard" aria-label="Add a pitcher">
+    <details id="addDetails">
+      <summary><h2>Add your own pitcher</h2><span class="note">Enter his pitches, usage and velo to get a prediction and report.</span></summary>
+      <form id="pform" class="pform" novalidate>
+        <div class="controls">
+          <label class="ctl" for="fName"><span>Name</span><input type="text" id="fName" maxlength="40" placeholder="Pitcher's name"></label>
+          <label class="ctl" for="fTeam"><span>Team</span><input type="text" id="fTeam" maxlength="40" placeholder="Team (optional)"></label>
+          <div class="ctl"><span>Throws</span><div class="seg" id="fThrows"></div></div>
+          <label class="ctl" for="fStrike"><span>Strike % (optional)</span><input type="number" id="fStrike" min="40" max="80" step="1" placeholder=""></label>
+        </div>
+        <div class="scroll"><table id="fPitches" aria-label="Pitches"></table></div>
+        <div class="row"><button type="button" class="btn quiet" id="fAdd">Add a pitch</button><span class="note" id="fTotal"></span></div>
+        <div class="row"><button type="submit" class="btn primary" id="fSave">Save and predict</button><button type="button" class="btn quiet" id="fClear">Clear form</button><span class="note" id="fMsg" role="status"></span></div>
+        <p class="note" id="storeNote"></p>
+      </form>
+    </details>
+  </section>
+
+  <div class="grid2">
+    <section class="card" id="callCard" aria-label="Next pitch prediction">
+      <h2>Next pitch</h2>
+      <p class="note print-only" id="callSituation"></p>
+      <div class="call-top">
+        <div class="big" id="callName">–</div>
+        <div class="sub" id="callDetail"></div>
+      </div>
+      <div class="scroll"><table id="modelTable" aria-label="Probability by model"></table></div>
+      <p class="note" id="arsenalNote"></p>
+    </section>
+    <section class="card" id="locCard" aria-label="Location prediction">
+      <h2>Location</h2>
+      <p class="note">Catcher's view. Blended across pitch classes by their probability; spread is widened or tightened by the pitcher's real ball rate.</p>
+      <div class="heat-wrap">
+        <div class="plate">
+          <canvas id="heat" width="300" height="340" aria-label="Predicted location heatmap"></canvas>
+          <canvas id="flight" width="300" height="340" aria-hidden="true"></canvas>
+          <div class="tip" id="tip"></div>
+        </div>
+        <div class="legend" id="heatLegend"></div>
+        <div class="row flightbar no-print">
+          <button type="button" class="btn primary" id="throw1">Throw a pitch</button>
+          <button type="button" class="btn" id="throw10">Throw 10</button>
+          <button type="button" class="btn quiet" id="throwClear">Clear</button>
+          <div class="seg" id="speed" aria-label="Flight speed"></div>
+          <span class="note" id="flightMsg" role="status"></span>
+        </div>
+      </div>
+      <p class="note no-print">Each throw draws a pitch at random from the prediction above: pitch type by its probability, landing spot from the heatmap. The flight path is illustrative (typical break for the pitch type), not tracked movement.</p>
+    </section>
+  </div>
+
+  <section class="card report" id="reportCard" aria-label="Scouting report">
+    <div class="row" style="justify-content:space-between">
+      <h2 id="repTitle">Scouting report</h2>
+      <div class="row" style="gap:8px"><span id="repActions" class="row no-print" style="gap:8px"></span><span class="chip" id="repSource"></span></div>
+    </div>
+    <div class="row exportbar no-print">
+      <button type="button" class="btn primary" id="expPdf">Save as PDF</button>
+      <button type="button" class="btn" id="expHtml">Download report (.html)</button>
+      <span class="note" id="expMsg" role="status">Exports the prediction, heatmap, report and the selected matchup.</span>
+    </div>
+    <div class="tabs no-print" role="tablist" aria-label="Report sections">
+      <button type="button" role="tab" id="tabRep" aria-selected="true" aria-controls="panelRep">Scouting report</button>
+      <button type="button" role="tab" id="tabSit" aria-selected="false" aria-controls="panelSit" tabindex="-1">Situational practice</button>
+    </div>
+    <div id="panelRep" class="panel" role="tabpanel" aria-labelledby="tabRep">
+    <div class="stats" id="repStats"></div>
+    <h3>What to expect</h3>
+    <ul id="repNotes"></ul>
+
+    <div class="sec">
+      <h3>Pitcher count tendencies</h3>
+      <p class="note" id="pcNote"></p>
+      <div class="stats" id="pcStats"></div>
+      <div class="scroll"><table id="pcTable"></table></div>
+    </div>
+
+    <div class="sec">
+      <h3>Predicted pitch mix by count</h3>
+      <p class="note">Model tendencies averaged over outs, runners and previous pitch. Bars: <span class="swatch" style="background:var(--fb)"></span>Fastball <span class="swatch" style="background:var(--brk)"></span>Breaking <span class="swatch" style="background:var(--off)"></span>Offspeed. Ball % is real (title game), where the pitcher threw from that count.</p>
+      <div class="scroll"><table id="tendTable"></table></div>
+    </div>
+
+    <div class="sec">
+      <div class="row" style="justify-content:space-between">
+        <h3 id="hitTitle">Opposing hitters</h3>
+        <div class="ctl no-print"><span>Lineup</span><div class="seg" id="oppTeam"></div></div>
+      </div>
+      <p class="note" id="hitNote"></p>
+      <div class="scroll"><table id="hitTable"></table></div>
+      <div class="matchup" id="matchup"></div>
+    </div>
+    </div>
+
+    <div id="panelSit" class="panel" role="tabpanel" aria-labelledby="tabSit" hidden>
+      <h3 class="print-only">Situational practice</h3>
+      <p class="note" id="sitIntro"></p>
+      <div class="sitgrid" id="sitCards"></div>
+      <p class="small">Situations, jobs and approach: Little League University, "Situational Hitting 101" (USA Baseball, Darren Fenster), littleleague.org. "Against this pitcher" is this tool's model and real title-game data. Practice rounds are this tool's suggestion; the article doesn't prescribe a drill.</p>
+    </div>
+  </section>
+
+  <section class="card no-print" aria-label="Model scorecard">
+    <h2>Model scorecard</h2>
+    <p class="note">Log loss rewards honest probabilities (lower is better); accuracy is how often the top pick was right. Every test gives the baselines and models the pitcher's true overall mix. "Across games" and "Future seasons" predict a pitcher the models were trained on. The two transfer columns train on one pitcher and predict the other, which is the situation for every D-III pitcher here.</p>
+    <div class="scroll"><table id="clfTable"></table></div>
+    <div class="grid2">
+      <div style="display:grid;gap:10px"><h3>Transfer log loss by trust level</h3><p class="note">Trust 0 predicts from the pitcher's mix alone; 1 applies the full MLB situational model. The lowest average sets the slider's default.</p><div class="scroll"><table id="tauTable"></table></div></div>
+      <div style="display:grid;gap:10px"><h3>What drives the pitch call</h3><div class="scroll"><table id="impTable"></table></div></div>
+    </div>
+    <div class="grid2">
+      <div style="display:grid;gap:10px"><h3>Location error (feet, lower is better)</h3><div class="scroll"><table id="locTable"></table></div></div>
+      <div style="display:grid;gap:10px"><h3>Training pitchers</h3><div class="scroll"><table id="trainTable"></table></div></div>
+    </div>
+    <details>
+      <summary>Limits of this tool</summary>
+      <ul class="note" style="padding-left:18px;display:grid;gap:6px;margin-top:8px">
+        <li>Situational patterns learned from one MLB pitcher did not carry over to the other: trained on Scherzer, the models predicted Kershaw worse than his overall mix alone, and vice versa. So the default trust level is low, and a D-III prediction is mostly his pitch mix with a small situational lean. Charting a pitcher's own pitches is what would make the situational part reliable.</li>
+<li>Kershaw is left-handed; his pitches are mirrored into a right-hander's view so same-side and opposite-side matchups line up.</li>
+        <li>The D-III game has no tracked pitch types or locations, so the predictions for these pitchers can't be scored yet. Re-running the pipeline on Trackman, Rapsodo or charted pitches in the same columns would fix that.</li>
+        <li>Only Brady Stuart's arsenal is reported publicly. The other pitchers use typical D-III right-hander mixes, and Correia, Bagshaw and Pappalardo are assumed right-handed.</li>
+        <li>Previous-pitch class is a model input; for D-III games it has to be charted live, since the box score doesn't record it.</li>
+      </ul>
+    </details>
+  </section>
+</div>
+
+<script>
+const CLS = ["FB", "BRK", "OFF"];
+const CLS_NAME = { FB: "Fastball", BRK: "Breaking ball", OFF: "Offspeed" };
+const PT_NAME = { FF: "4-seam fastball", SI: "Sinker / 2-seam", FC: "Cutter", ST: "Sweeper", SL: "Slider", CU: "Curveball",
+  KC: "Knuckle curve", SV: "Slurve", CH: "Changeup", FS: "Splitter" };
+const PT_CLASS = { FF: "FB", SI: "FB", FC: "FB", ST: "BRK", SL: "BRK", CU: "BRK", KC: "BRK", SV: "BRK", CH: "OFF", FS: "OFF" };
+const MODEL_SHORT = { "Multinomial logistic": "Logistic regression", "Random forest": "Random forest", "Gradient boosting": "Gradient boosting" };
+const SZ = { top: 3.42, bot: 1.59, half: 0.83 };
+const S = { pitcher: "Brady Stuart", stand: "R", balls: 1, strikes: 2, outs: 1, r: [0, 0, 0], prevc: "BRK", prevr: "whiff", tto: 2, tau: 0.2 };
+let B = null;
+let CUSTOM = {};          // id -> stored document
+let D3_STRIKE = 0.64;     // title-game average, recomputed on load
+
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const pct = v => (v * 100).toFixed(0) + "%";
+const el = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const flip = st => (st === "R" ? "L" : "R");
+
+function seg(id, opts, getv, setv, disabledFn) {
+  const box = el(id); box.innerHTML = "";
+  opts.forEach(([val, label]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = label;
+    b.setAttribute("aria-pressed", String(getv() === val));
+    if (disabledFn && disabledFn(val)) b.disabled = true;
+    b.onclick = () => setv(val);
+    box.appendChild(b);
+  });
+}
+const sseg = (id, opts, key, dis) => seg(id, opts, () => S[key], v => { S[key] = v; render(); }, dis);
+
+function validPrev() {
+  const opening = S.balls === 0 && S.strikes === 0;
+  if (opening) { S.prevc = "none"; S.prevr = "none"; return; }
+  if (S.prevc === "none") S.prevc = "FB";
+  const ok = r => (r === "ball" ? S.balls > 0 : S.strikes > 0);
+  if (S.prevr === "none" || !ok(S.prevr)) S.prevr = ["ball", "called", "whiff", "foul"].find(ok);
+}
+
+const key = s => `${s.balls}-${s.strikes}|${s.prevc}|${s.prevr}|${s.outs}|${s.r.join("")}|${s.stand}|${s.tto}`;
+
+// p_target ∝ mix · (situational propensity)^tau ; tau = trust in MLB situational patterns
+function shift(p, pitcher) {
+  const mix = B.pitchers[pitcher].class_mix, ref = B.ref_mix || B.scherzer_mix;
+  const q = CLS.map((c, i) => (mix[c] > 0 ? mix[c] * Math.pow(Math.max(p[i], 1e-6) / ref[c], S.tau) : 0));
+  const t = q.reduce((a, b) => a + b, 0);
+  return q.map(v => v / t);
+}
+
+// Left-handers: mirror the right-handed patterns (same-side matchup -> same-side matchup, x flipped)
+function predict(s, pitcher) {
+  const L = B.pitchers[pitcher].throws === "L";
+  const raw = B.pred[key(L ? { ...s, stand: flip(s.stand) } : s)];
+  if (!raw) return null;
+  const models = B.models.map((m, i) => shift(raw[i].map(v => v / 1000), pitcher));
+  const ens = CLS.map((_, j) => models.reduce((a, m) => a + m[j], 0) / models.length);
+  const fx = v => [L ? -v[0] : v[0], v[1]];
+  return { models, ens, loc: { FB: fx(raw[3]), BRK: fx(raw[4]), OFF: fx(raw[5]) } };
+}
+
+function pitchSplit(pitcher, cls) {
+  const a = B.pitchers[pitcher].arsenal;
+  const types = Object.keys(a).filter(t => PT_CLASS[t] === cls);
+  const tot = types.reduce((s, t) => s + a[t], 0);
+  return types.map(t => [t, a[t] / tot]);
+}
+
+// ---------- custom pitchers ----------
+const REF_ZONE = () => B.ref_zone ?? B.scherzer_zone, REF_BALL = () => B.ref_ball ?? B.scherzer_ball;
+function kFromBall(ball) {
+  const target = Math.min(0.65, Math.max(0.30, REF_ZONE() - (ball - REF_BALL())));
+  const pts = (B.command_curve || Object.values(B.pitchers).filter(p => !p.custom).map(p => [p.target_zone, p.command_k])).slice().sort((a, b) => a[0] - b[0]);
+  const uniq = pts.filter((p, i) => i === 0 || p[0] !== pts[i - 1][0]);
+  let k;
+  if (target <= uniq[0][0]) { const [a, b] = uniq; k = a[1] + (target - a[0]) * (b[1] - a[1]) / (b[0] - a[0]); }
+  else if (target >= uniq[uniq.length - 1][0]) { const a = uniq[uniq.length - 2], b = uniq[uniq.length - 1]; k = b[1] + (target - b[0]) * (b[1] - a[1]) / (b[0] - a[0]); }
+  else { const i = uniq.findIndex(p => p[0] >= target); const a = uniq[i - 1], b = uniq[i]; k = a[1] + (target - a[0]) * (b[1] - a[1]) / (b[0] - a[0]); }
+  return { k: Math.min(1.6, Math.max(0.6, k)), target };
+}
+
+function sanitize(d) {
+  if (!d || typeof d.name !== "string" || !d.name.trim() || !Array.isArray(d.pitches)) return null;
+  const pitches = d.pitches.slice(0, 8).map(p => ({ type: p.type, usage: Number(p.usage), velo: Number(p.velo) }))
+    .filter(p => PT_CLASS[p.type] && p.usage > 0 && p.velo >= 40 && p.velo <= 110);
+  if (!pitches.length) return null;
+  const sp = d.strike_pct == null || d.strike_pct === "" ? null : Number(d.strike_pct);
+  return { name: d.name.trim().slice(0, 40), team: typeof d.team === "string" ? d.team.trim().slice(0, 40) : "",
+    throws: d.throws === "L" ? "L" : "R", strike_pct: sp >= 40 && sp <= 80 ? sp : null, pitches };
+}
+
+function toPitcher(id, d) {
+  const tot = d.pitches.reduce((a, p) => a + p.usage, 0);
+  const arsenal = {}, velo = {};
+  d.pitches.forEach(p => { arsenal[p.type] = (arsenal[p.type] || 0) + p.usage / tot; velo[p.type] = p.velo; });
+  const class_mix = { FB: 0, BRK: 0, OFF: 0 };
+  Object.entries(arsenal).forEach(([t, w]) => (class_mix[PT_CLASS[t]] += w));
+  const strike = d.strike_pct != null ? d.strike_pct / 100 : D3_STRIKE;
+  const { k, target } = kFromBall(1 - strike);
+  return { name: d.name, team: d.team || "Your pitchers", throws: d.throws, arsenal, velo, class_mix,
+    arsenal_source: "Entered by you", real: null, custom: true, id, doc: d,
+    strike_used: strike, strike_entered: d.strike_pct != null, command_k: k, target_zone: target };
+}
+
+function applyCustoms() {
+  if (!B) return;
+  Object.keys(B.pitchers).forEach(k => B.pitchers[k].custom && delete B.pitchers[k]);
+  Object.entries(CUSTOM).forEach(([id, d]) => (B.pitchers["custom:" + id] = toPitcher(id, d)));
+  Object.keys(tendCache).forEach(k => delete tendCache[k]);
+  Object.keys(sitCache).forEach(k => delete sitCache[k]);
+  if (!B.pitchers[S.pitcher]) S.pitcher = "Brady Stuart";
+}
+
+// storage: the page's database when available, otherwise this browser
+let db = null, storeMode = "browser";
+const LS = "d3scout.customPitchers";
+const lsLoad = () => { try { return JSON.parse(localStorage.getItem(LS) || "{}"); } catch (e) { return {}; } };
+const lsSave = () => { try { localStorage.setItem(LS, JSON.stringify(CUSTOM)); } catch (e) {} };
+function setStore(mode) {
+  storeMode = mode;
+  el("storeNote").textContent = mode === "page" ? "Pitchers you add are saved with this page."
+    : mode === "waiting" ? "Can't reach saved pitchers yet; new ones will save once the connection returns."
+    : "Pitchers you add are saved in this browser only.";
+}
+function loadCustoms(raw) {
+  const c = {};
+  Object.entries(raw).forEach(([id, d]) => { const v = sanitize(d); if (v) c[id] = v; });
+  CUSTOM = c; applyCustoms(); if (B) render();
+}
+async function initStore() {
+  loadCustoms(lsLoad()); setStore("browser");
+  if (!(window.claude && typeof window.claude.use === "function")) return;
+  try { db = await window.claude.use("db"); } catch (e) { db = null; }
+  if (!db) return;
+  const timer = setTimeout(() => setStore("waiting"), 10000);
+  db.collection("pitchers").onSnapshot(snap => {
+    if (!snap.metadata.fromCache) clearTimeout(timer);
+    const raw = {}; snap.docs.forEach(d => (raw[d.id] = d.data()));
+    setStore("page"); loadCustoms(raw);
+  }, () => { clearTimeout(timer); db = null; setStore("browser"); loadCustoms(lsLoad()); });
+}
+const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "pitcher";
+
+async function persist(id, doc) {
+  if (db) {
+    try { await db.collection("pitchers").doc(id).set(doc); return true; }
+    catch (e) { if (e && e.code === "invalid_argument") { db = null; setStore("browser"); } else if (e && e.code === "quota_exceeded") { return "Storage is full; delete a pitcher first."; } else return "Couldn't save right now. Try again."; }
+  }
+  CUSTOM[id] = doc; lsSave(); applyCustoms(); return true;
+}
+async function removePitcher(id) {
+  if (db) { try { await db.collection("pitchers").doc(id).delete(); return; } catch (e) {} }
+  delete CUSTOM[id]; lsSave(); applyCustoms(); render();
+}
+
+el("tau").addEventListener("input", e => { S.tau = Number(e.target.value); render(); });
+
+// ---------- form ----------
+const F = { throws: "R", rows: [] };
+const DEFAULT_ROWS = () => [{ type: "FF", usage: 55, velo: 87 }, { type: "SL", usage: 30, velo: 77 }, { type: "CH", usage: 15, velo: 79 }];
+function renderForm() {
+  seg("fThrows", [["R", "Right"], ["L", "Left"]], () => F.throws, v => { F.throws = v; renderForm(); });
+  el("fStrike").placeholder = `Default ${Math.round(D3_STRIKE * 100)}`;
+  const opts = t => Object.keys(PT_NAME).map(k => `<option value="${k}"${k === t ? " selected" : ""}>${PT_NAME[k]}</option>`).join("");
+  el("fPitches").innerHTML = `<tr><th>Pitch</th><th>Usage %</th><th>Velo (mph)</th><th></th></tr>` +
+    F.rows.map((r, i) => `<tr>
+      <td><select aria-label="Pitch type, pitch ${i + 1}" id="ft${i}" data-i="${i}" data-f="type">${opts(r.type)}</select></td>
+      <td><input type="number" id="fu${i}" data-i="${i}" data-f="usage" min="1" max="100" step="1" value="${r.usage}" aria-label="Usage percent, pitch ${i + 1}"></td>
+      <td><input type="number" id="fv${i}" data-i="${i}" data-f="velo" min="50" max="105" step="0.5" value="${r.velo}" aria-label="Velocity, pitch ${i + 1}"></td>
+      <td><button type="button" class="btn quiet" data-del="${i}" aria-label="Remove pitch ${i + 1}"${F.rows.length < 2 ? " disabled" : ""}>Remove</button></td></tr>`).join("");
+  const tot = F.rows.reduce((a, r) => a + (Number(r.usage) || 0), 0);
+  el("fTotal").textContent = tot === 100 ? "Usage totals 100%." : `Usage totals ${tot}%; it will be rescaled to 100%.`;
+  el("fAdd").disabled = F.rows.length >= 8;
+}
+el("fPitches").addEventListener("input", e => {
+  const i = e.target.dataset.i, f = e.target.dataset.f; if (i == null) return;
+  F.rows[i][f] = f === "type" ? e.target.value : e.target.value === "" ? "" : Number(e.target.value);
+  if (f !== "type") { const tot = F.rows.reduce((a, r) => a + (Number(r.usage) || 0), 0);
+    el("fTotal").textContent = tot === 100 ? "Usage totals 100%." : `Usage totals ${tot}%; it will be rescaled to 100%.`; }
+});
+el("fPitches").addEventListener("click", e => {
+  const d = e.target.dataset.del; if (d == null) return;
+  F.rows.splice(Number(d), 1); renderForm();
+});
+el("fAdd").onclick = () => { F.rows.push({ type: "CU", usage: 10, velo: 73 }); renderForm(); };
+function resetForm() {
+  el("fName").value = ""; el("fTeam").value = ""; el("fStrike").value = ""; F.throws = "R"; F.rows = DEFAULT_ROWS(); renderForm();
+}
+el("fClear").onclick = () => { resetForm(); el("fMsg").textContent = ""; };
+el("pform").addEventListener("submit", async e => {
+  e.preventDefault();
+  const msg = el("fMsg"); msg.classList.remove("err");
+  const doc = sanitize({ name: el("fName").value, team: el("fTeam").value, throws: F.throws,
+    strike_pct: el("fStrike").value === "" ? null : Number(el("fStrike").value), pitches: F.rows });
+  const fail = t => { msg.textContent = t; msg.classList.add("err"); };
+  if (!el("fName").value.trim()) return fail("Add the pitcher's name.");
+  if (!doc || doc.pitches.length !== F.rows.length) return fail("Each pitch needs usage above 0 and a velo between 50 and 105 mph.");
+  if (el("fStrike").value !== "" && doc.strike_pct == null) return fail("Strike % should be between 40 and 80, or left blank.");
+  const id = slug(doc.name);
+  msg.textContent = "Saving…";
+  const ok = await persist(id, doc);
+  if (ok !== true) return fail(ok);
+  if (db) { CUSTOM[id] = doc; applyCustoms(); }
+  S.pitcher = "custom:" + id; render();
+  msg.textContent = `Saved. Showing ${doc.name}.`;
+  el("callName").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+});
+function editPitcher(p) {
+  const d = p.doc;
+  el("fName").value = d.name; el("fTeam").value = d.team || ""; el("fStrike").value = d.strike_pct ?? "";
+  F.throws = d.throws; F.rows = d.pitches.map(x => ({ ...x })); renderForm();
+  el("addDetails").open = true; el("fMsg").textContent = "Editing. Save keeps the same name to update him.";
+  el("addCard").scrollIntoView({ block: "start" });
+}
+
+// ---------- controls ----------
+function renderControls() {
+  const sel = el("pitcher");
+  const groups = {};
+  Object.entries(B.pitchers).forEach(([k, p]) => (groups[p.custom ? "Your pitchers" : p.team] = groups[p.custom ? "Your pitchers" : p.team] || []).push([k, p]));
+  sel.innerHTML = "";
+  ["Your pitchers", "Endicott", "Denison"].filter(g => groups[g]).forEach(g => {
+    const og = document.createElement("optgroup"); og.label = g;
+    groups[g].forEach(([k, p]) => { const o = document.createElement("option"); o.value = k;
+      o.textContent = p.custom ? `${p.name}${p.team !== "Your pitchers" ? ", " + p.team : ""} (${p.throws}HP)` : `${p.name} (${p.real.pitches} pitches)`; og.appendChild(o); });
+    sel.appendChild(og);
+  });
+  sel.onchange = () => { S.pitcher = sel.value; render(); };
+  sel.value = S.pitcher;
+  sseg("stand", [["R", "RHB"], ["L", "LHB"]], "stand");
+  sseg("balls", [0, 1, 2, 3].map(v => [v, String(v)]), "balls");
+  sseg("strikes", [0, 1, 2].map(v => [v, String(v)]), "strikes");
+  sseg("outs", [0, 1, 2].map(v => [v, String(v)]), "outs");
+  const opening = S.balls === 0 && S.strikes === 0;
+  sseg("prevc", [["FB", "Fastball"], ["BRK", "Breaking"], ["OFF", "Offspeed"]], "prevc", () => opening);
+  sseg("prevr", [["ball", "Ball"], ["called", "Called K"], ["whiff", "Whiff"], ["foul", "Foul"]], "prevr",
+      v => opening || (v === "ball" ? S.balls === 0 : S.strikes === 0));
+  sseg("tto", [[1, "1st"], [2, "2nd"], [3, "3rd+"]], "tto");
+  const tr = el("tau"); tr.value = S.tau; el("tauVal").textContent = S.tau.toFixed(2);
+  el("tauNote").textContent = `0 = his pitch mix only · 1 = full model. Default ${B.tau ?? 0.2} is the level that predicted best when a model trained on one MLB pitcher was used on the other.`;
+  const bases = el("bases"); bases.innerHTML = "";
+  ["1B", "2B", "3B"].forEach((lab, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = lab;
+    b.setAttribute("aria-pressed", String(!!S.r[i]));
+    b.onclick = () => { S.r[i] = S.r[i] ? 0 : 1; render(); };
+    bases.appendChild(b);
+  });
+}
+
+function renderCall(P) {
+  const p = B.pitchers[S.pitcher];
+  const best = P.ens.indexOf(Math.max(...P.ens));
+  const cls = CLS[best];
+  const split = pitchSplit(S.pitcher, cls).sort((a, b) => b[1] - a[1]);
+  const pt = split.length ? split[0][0] : null;
+  el("callName").innerHTML = `<span class="swatch" style="background:var(--${cls.toLowerCase()});width:14px;height:14px"></span>${CLS_NAME[cls]} <span class="num">${pct(P.ens[best])}</span>`;
+  const velo = pt ? p.velo[pt] : null;
+  const [mx, mz] = P.loc[cls];
+  el("callDetail").innerHTML = (pt ? `Most likely ${PT_NAME[pt]}${velo ? `, about <span class="num">${velo}</span> mph` : ""}` : "") +
+    `<br>Aim point: <span class="num">${Math.abs(mx).toFixed(1)} ft ${mx < 0 ? "toward 3B side" : "toward 1B side"}, ${mz.toFixed(1)} ft high</span>`;
+  const head = `<tr><th>Model</th>${CLS.map(c => `<th><span class="swatch" style="background:var(--${c.toLowerCase()})"></span>${CLS_NAME[c]}</th>`).join("")}</tr>`;
+  const rows = B.models.map((m, i) => [MODEL_SHORT[m], P.models[i], ""]).concat([["Ensemble (average)", P.ens, "ens"]]);
+  el("modelTable").innerHTML = head + rows.map(([n, v, c]) =>
+    `<tr class="${c}"><td>${n}</td>${v.map((x, j) => `<td><div class="cellbar"><div class="bar"><i style="width:${x * 100}%;background:var(--${CLS[j].toLowerCase()})"></i></div><span class="num">${pct(x)}</span></div></td>`).join("")}</tr>`).join("");
+  const ars = Object.entries(p.arsenal).map(([t, w]) => `${PT_NAME[t]} ${pct(w)} (${p.velo[t]} mph)`).join(" · ");
+  el("arsenalNote").textContent = `Arsenal: ${ars}. ${p.arsenal_source}.` + (p.throws === "L" ? " Left-handed: predictions mirror the right-handed patterns." : "");
+}
+
+// ----- heatmap -----
+const HX = [-2.0, 2.0], HZ = [0.4, 4.6];
+let heatGrid = null;
+function density(P) {
+  const p = B.pitchers[S.pitcher], k = p.command_k, sgn = p.throws === "L" ? -1 : 1;
+  const comps = CLS.map((c, i) => {
+    const [[a, b], [, d]] = B.resid_cov[c];
+    const sa = a * k * k, sb = sgn * b * k * k, sd = d * k * k;
+    const det = sa * sd - sb * sb;
+    return { cls: c, w: P.ens[i], mx: P.loc[c][0], mz: P.loc[c][1], ia: sd / det, ib: -sb / det, id: sa / det, norm: 1 / (2 * Math.PI * Math.sqrt(det)) };
+  }).filter(c => c.w > 0.001);
+  const f = (x, z) => comps.reduce((s, c) => {
+    const dx = x - c.mx, dz = z - c.mz;
+    return s + c.w * c.norm * Math.exp(-0.5 * (c.ia * dx * dx + 2 * c.ib * dx * dz + c.id * dz * dz));
+  }, 0);
+  return { f, comps };
+}
+
+function zoneProb(f) {
+  const n = 40; let s = 0;
+  const dx = (2 * SZ.half) / n, dz = (SZ.top - SZ.bot) / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) s += f(-SZ.half + (i + .5) * dx, SZ.bot + (j + .5) * dz) * dx * dz;
+  return s;
+}
+
+function renderHeat(P) {
+  const cv = el("heat"), dpr = window.devicePixelRatio || 1;
+  const W = 300, H = 340;
+  cv.style.width = W + "px"; cv.style.height = H + "px";
+  cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const pad = { l: 34, r: 8, t: 8, b: 26 };
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+  const X = x => pad.l + (x - HX[0]) / (HX[1] - HX[0]) * pw;
+  const Z = z => pad.t + (HZ[1] - z) / (HZ[1] - HZ[0]) * ph;
+  const { f, comps } = density(P);
+  const step = 4; let max = 0; const vals = [];
+  for (let px = 0; px < pw; px += step) for (let py = 0; py < ph; py += step) {
+    const x = HX[0] + (px + step / 2) / pw * (HX[1] - HX[0]);
+    const z = HZ[1] - (py + step / 2) / ph * (HZ[1] - HZ[0]);
+    const v = f(x, z); vals.push([px, py, v]); if (v > max) max = v;
+  }
+  const rgb = css("--heat");
+  vals.forEach(([px, py, v]) => {
+    const a = Math.pow(v / max, 0.8);
+    if (a < 0.03) return;
+    ctx.fillStyle = `rgba(${rgb},${(a * 0.92).toFixed(3)})`;
+    ctx.fillRect(pad.l + px, pad.t + py, step, step);
+  });
+  heatGrid = { X, Z, pad, pw, ph, f };
+  ctx.strokeStyle = css("--line"); ctx.lineWidth = 1;
+  ctx.strokeRect(pad.l + .5, pad.t + .5, pw - 1, ph - 1);
+  ctx.strokeStyle = css("--ink"); ctx.lineWidth = 2;
+  ctx.strokeRect(X(-SZ.half), Z(SZ.top), X(SZ.half) - X(-SZ.half), Z(SZ.bot) - Z(SZ.top));
+  ctx.strokeStyle = css("--ink-3"); ctx.lineWidth = 1;
+  for (let i = 1; i < 3; i++) {
+    const x = -SZ.half + i * (2 * SZ.half) / 3, z = SZ.bot + i * (SZ.top - SZ.bot) / 3;
+    ctx.beginPath(); ctx.moveTo(X(x), Z(SZ.top)); ctx.lineTo(X(x), Z(SZ.bot)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X(-SZ.half), Z(z)); ctx.lineTo(X(SZ.half), Z(z)); ctx.stroke();
+  }
+  ctx.fillStyle = css("--ink-3");
+  ctx.beginPath(); const py0 = H - 14;
+  ctx.moveTo(X(-0.71), py0); ctx.lineTo(X(0.71), py0); ctx.lineTo(X(0.71), py0 + 5); ctx.lineTo(X(0), py0 + 10); ctx.lineTo(X(-0.71), py0 + 5); ctx.closePath(); ctx.fill();
+  comps.forEach(c => {
+    ctx.beginPath(); ctx.arc(X(c.mx), Z(c.mz), 6, 0, 2 * Math.PI);
+    ctx.fillStyle = css("--" + c.cls.toLowerCase()); ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = css("--surface"); ctx.stroke();
+  });
+  ctx.fillStyle = css("--ink-2"); ctx.font = `12px ${css("--font-mono")}`;
+  ctx.textAlign = "right";
+  [1, 2, 3, 4].forEach(z => ctx.fillText(z + " ft", pad.l - 4, Z(z) + 4));
+  ctx.textAlign = "left";
+  ctx.fillText(S.stand === "R" ? "RHB stands here" : "", pad.l + 4, pad.t + 14);
+  ctx.textAlign = "right";
+  ctx.fillText(S.stand === "L" ? "LHB stands here" : "", W - pad.r - 4, pad.t + 14);
+  const pz = zoneProb(f);
+  el("heatLegend").innerHTML = comps.map(c =>
+    `<span><span class="swatch" style="background:var(--${c.cls.toLowerCase()});border-radius:50%"></span>${CLS_NAME[c.cls]} aim</span>`).join("") +
+    `<span>In-zone chance: <b class="num">${pct(pz)}</b></span>`;
+}
+
+el("heat").addEventListener("pointermove", e => {
+  if (!heatGrid) return;
+  const r = e.target.getBoundingClientRect();
+  const px = e.clientX - r.left, py = e.clientY - r.top;
+  const { pad, pw, ph, f } = heatGrid;
+  const tip = el("tip");
+  if (px < pad.l || px > pad.l + pw || py < pad.t || py > pad.t + ph) { tip.style.opacity = 0; return; }
+  const x = HX[0] + (px - pad.l) / pw * (HX[1] - HX[0]);
+  const z = HZ[1] - (py - pad.t) / ph * (HZ[1] - HZ[0]);
+  const p = f(x, z) * 0.25 * 0.25;
+  tip.textContent = `${x.toFixed(2)} ft, ${z.toFixed(2)} ft · ${(p * 100).toFixed(1)}% of pitches in this 3-in square`;
+  const wrap = e.target.parentElement.getBoundingClientRect();
+  tip.style.left = Math.max(0, Math.min(e.clientX - wrap.left + 12, wrap.width - 260)) + "px";
+  tip.style.top = (e.clientY - wrap.top - 30) + "px";
+  tip.style.opacity = 1;
+});
+el("heat").addEventListener("pointerleave", () => (el("tip").style.opacity = 0));
+
+// ----- scouting report -----
+const tendCache = {};
+function tendencies(pitcher) {
+  const ck = pitcher + "|" + S.tau;
+  if (tendCache[ck]) return tendCache[ck];
+  const L = B.pitchers[pitcher].throws === "L";
+  const acc = {};
+  for (const [k, raw] of Object.entries(B.pred)) {
+    const parts = k.split("|");
+    const id = parts[0] + "|" + (L ? flip(parts[5]) : parts[5]);
+    const ms = B.models.map((_, i) => shift(raw[i].map(v => v / 1000), pitcher));
+    const a = acc[id] || (acc[id] = { n: 0, s: [0, 0, 0] });
+    a.n++; CLS.forEach((_, j) => (a.s[j] += ms.reduce((t, m) => t + m[j], 0) / ms.length));
+  }
+  const out = {};
+  for (const [id, a] of Object.entries(acc)) out[id] = a.s.map(v => v / a.n);
+  return (tendCache[ck] = out);
+}
+
+let confirmDel = false;
+function renderReport() {
+  const p = B.pitchers[S.pitcher], R = p.real, T = tendencies(S.pitcher);
+  el("repTitle").textContent = `Scouting report: ${p.name}${p.custom && p.team === "Your pitchers" ? "" : ", " + p.team}`;
+  const src = el("repSource");
+  const kind = p.custom ? "entered" : /Reported/.test(p.arsenal_source) ? "reported" : "assumed";
+  src.className = "chip " + (kind === "reported" ? "reported" : kind === "assumed" ? "assumed" : "real");
+  src.textContent = kind === "reported" ? "Arsenal reported" : kind === "assumed" ? "Arsenal assumed" : "Arsenal entered by you";
+  const acts = el("repActions"); acts.innerHTML = "";
+  if (p.custom) {
+    const mk = (t, cls, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn " + cls; b.textContent = t; b.onclick = fn; acts.appendChild(b); };
+    if (!confirmDel) { mk("Edit", "quiet", () => editPitcher(p)); mk("Delete", "quiet", () => { confirmDel = true; renderReport(); }); }
+    else { const s = document.createElement("span"); s.className = "note"; s.textContent = `Delete ${p.name}?`; acts.appendChild(s);
+      mk("Delete", "primary", async () => { confirmDel = false; const id = p.id; S.pitcher = "Brady Stuart"; await removePitcher(id); render(); });
+      mk("Keep", "quiet", () => { confirmDel = false; renderReport(); }); }
+  }
+  const stat = (v, l) => `<div class="stat"><b class="num">${esc(v)}</b><span>${l}</span></div>`;
+  const velos = Object.entries(p.velo);
+  const fbVelo = Math.max(...velos.filter(([t]) => PT_CLASS[t] === "FB").map(([, v]) => v), -Infinity);
+  const slow = velos.reduce((a, b) => (b[1] < a[1] ? b : a), velos[0]);
+  if (R) {
+    el("repStats").innerHTML =
+      stat(R.pitches, "pitches (title game)") + stat(R.batters, "batters faced") +
+      stat(pct(R.strike_pct), "strike rate") +
+      stat(R.first_pitch_strike == null ? "–" : pct(R.first_pitch_strike), "first-pitch strikes") +
+      stat(R.whiffs, "swinging strikes") + stat(`${R.k} / ${R.bb + R.hbp}`, "K / BB+HBP") + stat(R.hits, "hits allowed");
+  } else {
+    el("repStats").innerHTML =
+      stat(p.throws === "L" ? "Left" : "Right", "throws") + stat(Object.keys(p.arsenal).length, "pitches in arsenal") +
+      stat(isFinite(fbVelo) ? fbVelo : "–", "fastball mph") +
+      stat(pct(p.strike_used), p.strike_entered ? "strike rate (entered)" : "strike rate (D-III default)") +
+      stat(pct(p.class_mix.FB), "fastball usage");
+  }
+  const top = id => { const v = T[id]; const j = v.indexOf(Math.max(...v)); return [CLS[j], v[j]]; };
+  const notes = [];
+  const lc = cls => CLS_NAME[cls].toLowerCase();
+  for (const st of ["R", "L"]) {
+    const hand = st === "R" ? "righties" : "lefties";
+    const [c0, v0] = top("0-0|" + st);
+    const twoAvg = CLS.map((_, j) => ["0-2", "1-2", "2-2"].reduce((a, c) => a + T[c + "|" + st][j], 0) / 3);
+    const jt = twoAvg.indexOf(Math.max(...twoAvg));
+    notes.push(`Vs ${hand}: opens with a ${lc(c0)} ${pct(v0)} of the time; with two strikes, expect the ${lc(CLS[jt])} (${pct(twoAvg[jt])}).`);
+  }
+  const fbAt = cs => cs.reduce((a, c) => a + (T[c + "|R"][0] + T[c + "|L"][0]) / 2, 0) / cs.length;
+  const behind = fbAt(["2-0", "3-0", "3-1"]), ahead = fbAt(["0-1", "0-2", "1-2"]);
+  notes.push(`Fastball share is ${pct(behind)} when he's behind (2-0, 3-0, 3-1) vs ${pct(ahead)} when he's ahead. ${behind - ahead > 0.1 ? "Hunt fastballs in hitter's counts." : "He doesn't lean much harder on the fastball when behind."}`);
+  if (isFinite(fbVelo) && slow && slow[1] < fbVelo) notes.push(`Speed gap: ${fbVelo} mph fastball vs ${slow[1]} mph ${PT_NAME[slow[0]].toLowerCase()}, a ${(fbVelo - slow[1]).toFixed(1)} mph difference. ${fbVelo - slow[1] >= 12 ? "Big separation; stay back and look for one zone." : "Modest separation; timing the fastball covers most of what he throws."}`);
+  const ball = R ? R.ball_pct : 1 - p.strike_used;
+  const rel = ball - REF_BALL();
+  notes.push(`Command: ${pct(ball)} balls${R ? " in the title game" : p.strike_entered ? " (from the strike rate you entered)" : " (D-III default)"} vs ${pct(REF_BALL())} for the MLB training pitchers, so the location spread is ${p.command_k > 1.02 ? "widened" : p.command_k < 0.98 ? "tightened" : "kept"} (×${p.command_k.toFixed(2)}). ${rel > 0.05 ? "Make him throw strikes before expanding." : rel < -0.02 ? "He lives in the zone; be ready to swing early." : "Close to average strike-throwing."}`);
+  if (R && R.pitches < 15) notes.push(`Only ${R.pitches} pitches of real data, so treat the command read as very rough.`);
+  if (p.class_mix.OFF === 0) notes.push("No changeup or splitter in his arsenal: everything soft is the breaking ball.");
+  if (p.class_mix.BRK === 0) notes.push("No breaking ball in his arsenal: the soft pitch is always the changeup/splitter.");
+  if (p.throws === "L") notes.push("Left-hander: tendencies are mirrored from the right-handed training data (lefty vs lefty plays like righty vs righty).");
+  if (p.custom) notes.push("Built from the arsenal you entered; situational tendencies come from the trained models, not this pitcher's own history.");
+  notes.push(S.tau === 0 ? "Trust in MLB situational patterns is 0, so every call is his overall pitch mix." :
+    `Situational lean is set to ${S.tau.toFixed(2)} (0 = his mix only). Testing showed MLB patterns transfer poorly between pitchers, so read count-by-count swings as hints.`);
+  el("repNotes").innerHTML = notes.map(n => `<li>${esc(n)}</li>`).join("");
+
+  const counts = ["0-0", "1-0", "0-1", "2-0", "1-1", "0-2", "3-0", "2-1", "1-2", "3-1", "2-2", "3-2"];
+  const stack = v => `<div class="stack" title="${CLS.map((c, j) => CLS_NAME[c] + " " + pct(v[j])).join(", ")}">${v.map((x, j) => x > 0.005 ? `<i style="flex:${x};background:var(--${CLS[j].toLowerCase()})"></i>` : "").join("")}</div>`;
+  const lbl = v => { const j = v.indexOf(Math.max(...v)); return `<span class="num">${CLS_NAME[CLS[j]].split(" ")[0]} ${pct(v[j])}</span>`; };
+  el("tendTable").innerHTML = `<tr><th>Count</th><th>Vs RHB</th><th></th><th>Vs LHB</th><th></th><th class="r">Real ball %</th></tr>` +
+    counts.map(c => {
+      const r = T[c + "|R"], l = T[c + "|L"], bp = R ? R.ball_pct_by_count[c] : null;
+      return `<tr><td class="num">${c}</td><td>${stack(r)}</td><td>${lbl(r)}</td><td>${stack(l)}</td><td>${lbl(l)}</td><td class="r num">${bp == null ? "–" : pct(bp)}</td></tr>`;
+    }).join("");
+}
+
+// ----- real count tendencies: pitcher, opposing hitters, matchup (bundle.game from scouting_stats.py) -----
+const TEAM_FULL = { DEN: "Denison", END: "Endicott" };
+const GROUP_ORDER = ["first", "hitter", "even", "pitcher", "full", "two"];
+const GROUP_COUNTS = { first: ["0-0"], hitter: ["1-0", "2-0", "3-0", "2-1", "3-1"], even: ["1-1", "2-2"],
+  pitcher: ["0-1", "0-2", "1-2"], full: ["3-2"], two: ["0-2", "1-2", "2-2", "3-2"] };
+const fmt = r => (r == null ? "–" : pct(r));
+const teamName = c => TEAM_FULL[c] || c;
+const teamCode = name => Object.keys(TEAM_FULL).find(k => TEAM_FULL[k] === name);
+const art = c => (c === "OFF" ? "an" : "a");
+const lcName = c => CLS_NAME[c].toLowerCase();
+const argmax = v => v.indexOf(Math.max(...v));
+const statBox = (v, l) => `<div class="stat"><b class="num">${esc(v)}</b><span>${l}</span></div>`;
+const stackBar = v => `<div class="stack" title="${CLS.map((c, j) => CLS_NAME[c] + " " + pct(v[j])).join(", ")}">${v.map((x, j) => x > 0.005 ? `<i style="flex:${x};background:var(--${CLS[j].toLowerCase()})"></i>` : "").join("")}</div>`;
+const topLabel = v => { const j = argmax(v); return `<span class="num">${CLS_NAME[CLS[j]].split(" ")[0]} ${pct(v[j])}</span>`; };
+let oppFor = null;
+
+function lineupOf(team) {
+  const H = B.game.hitters;
+  return Object.keys(H).filter(n => H[n].team === team).sort((a, b) => H[a].first_ab - H[b].first_ab);
+}
+function groupMix(T, g, side) {
+  const cs = GROUP_COUNTS[g];
+  return CLS.map((_, j) => cs.reduce((a, c) => a + T[c + "|" + side][j], 0) / cs.length);
+}
+function spot(x, z, side) {
+  const away = side === "R" ? x > 0 : x < 0;
+  const horiz = Math.abs(x) < 0.35 ? "over the middle" : away ? "away" : "inside";
+  const vert = z < 2.1 ? "low" : z > 3.0 ? "up" : "middle-height";
+  return horiz === "over the middle" ? `${vert}, over the middle` : `${vert} and ${horiz}`;
+}
+function syncOpp() {
+  const G = B.game, p = B.pitchers[S.pitcher];
+  if (oppFor === S.pitcher && G.teams[S.opp] && G.hitters[S.hitter]) return;
+  oppFor = S.pitcher;
+  const own = teamCode(p.team);
+  if (own) S.opp = Object.keys(G.teams).find(t => t !== own);
+  else if (!G.teams[S.opp]) S.opp = Object.keys(G.teams)[0];
+  S.hitter = lineupOf(S.opp)[0];
+}
+function pickHitter(name) {
+  S.hitter = name;
+  const b = B.game.hitters[name].bats;
+  if ((b === "R" || b === "L") && b !== S.stand) { S.stand = b; render(); } else render(true);
+}
+el("hitTable").addEventListener("click", e => { const b = e.target.closest("[data-h]"); if (b) pickHitter(b.dataset.h); });
+
+function renderGame() {
+  const G = B.game;
+  if (!G) {
+    el("pcNote").textContent = "No real count data in this model bundle. Run `python scouting_stats.py`, then reload.";
+    ["pcStats", "pcTable", "hitTable", "matchup"].forEach(i => (el(i).innerHTML = "")); el("hitNote").textContent = "";
+    return;
+  }
+  syncOpp();
+  const p = B.pitchers[S.pitcher], PC = p.custom ? null : G.pitchers[p.name], labels = G.group_labels;
+
+  // pitcher, real
+  if (PC) {
+    const k2 = Math.round((PC.putaway || 0) * PC.reached_two);
+    el("pcNote").textContent = `Real, from the title game (${PC.pitches} pitches). Count groups are read from the hitter's side. Whiff % is per swing; strike % counts every pitch that wasn't a ball.`;
+    el("pcStats").innerHTML = statBox(fmt(PC.ahead_share), "pitches thrown ahead in the count") +
+      statBox(fmt(PC.behind_share), "pitches thrown behind") + statBox(`${k2} of ${PC.reached_two}`, "two-strike hitters struck out") +
+      statBox(fmt(PC.three_ball_pa), "batters who reached 3 balls") + statBox(PC.pitches_per_pa.toFixed(1), "pitches per batter") +
+      statBox(fmt(PC.whiff_against), "whiffs per swing against him");
+    el("pcTable").innerHTML = `<tr><th>Situation</th><th class="r">Pitches</th><th class="r">Strike %</th><th class="r">Called strike</th><th class="r">Swing rate</th><th class="r">Whiff %</th><th class="r">In play</th></tr>` +
+      GROUP_ORDER.map(k => { const g = PC.groups[k];
+        return `<tr><td>${esc(labels[k])}</td><td class="r num">${g.n}</td><td class="r num">${fmt(g.strike)}</td><td class="r num">${fmt(g.called)}</td><td class="r num">${fmt(g.swing)}</td><td class="r num">${fmt(g.whiff)}</td><td class="r num">${fmt(g.inplay)}</td></tr>`; }).join("");
+  } else {
+    el("pcNote").textContent = "No real game data for pitchers you add, so this section is empty. The model's count-by-count mix below still applies.";
+    el("pcStats").innerHTML = ""; el("pcTable").innerHTML = "";
+  }
+
+  // opposing hitters, real
+  seg("oppTeam", Object.keys(G.teams).map(t => [t, teamName(t)]), () => S.opp, v => { S.opp = v; S.hitter = lineupOf(v)[0]; render(true); });
+  const TT = G.teams[S.opp], names = lineupOf(S.opp);
+  const unknown = names.some(n => !G.hitters[n].bats);
+  el("hitTitle").textContent = `Opposing hitters: ${teamName(S.opp)}`;
+  el("hitNote").textContent = `Real, from the title game: every pitch each hitter saw, from any pitcher. As a team: ${fmt(TT.swing)} swing rate, ${fmt(TT.whiff)} whiffs per swing, swung at ${fmt(TT.first_swing)} of first pitches. Pick a hitter for a matchup plan.` +
+    (unknown ? " The play-by-play doesn't record batting side for these hitters (shown as ?)." : "");
+  el("hitTable").innerHTML = `<tr><th title="Order of first plate appearance">#</th><th>Hitter</th><th>Bats</th><th class="r">PA</th><th class="r">Pitches / PA</th><th class="r">Swing</th><th class="r">1st-pitch swing</th><th class="r">Whiff</th><th class="r">2-strike whiff</th><th class="r">K</th><th class="r">BB+HBP</th><th class="r">H</th></tr>` +
+    names.map((n, i) => { const h = G.hitters[n], sel = n === S.hitter;
+      return `<tr class="${sel ? "sel" : ""}"><td class="num">${i + 1}</td><td><button type="button" class="linkbtn" data-h="${esc(n)}" aria-pressed="${sel}">${esc(n)}</button></td><td>${h.bats || "?"}</td><td class="r num">${h.pa}</td><td class="r num">${h.pitches_per_pa.toFixed(1)}</td><td class="r num">${fmt(h.swing)}</td><td class="r num">${fmt(h.first_swing)}</td><td class="r num">${fmt(h.whiff)}</td><td class="r num">${fmt(h.groups.two.whiff)}</td><td class="r num">${h.k}</td><td class="r num">${h.bb + h.hbp}</td><td class="r num">${h.hits}</td></tr>`; }).join("");
+
+  renderMatchup(G, p, PC);
+}
+
+function renderMatchup(G, p, PC) {
+  const name = S.hitter, H = G.hitters[name];
+  if (!H) { el("matchup").innerHTML = ""; return; }
+  const known = H.bats === "R" || H.bats === "L", side = known ? H.bats : S.stand;
+  const T = tendencies(S.pitcher), R = p.real, team = G.teams[H.team];
+  const mix = g => groupMix(T, g, side);
+  const last = name.split(" ").slice(-1)[0], pl = p.name.split(" ").slice(-1)[0];
+  const plan = [];
+
+  const v0 = mix("first"), c0 = CLS[argmax(v0)], fps = R ? R.first_pitch_strike : null;
+  const swung = Math.round((H.first_swing || 0) * H.first_n);
+  let s = `<b>First pitch.</b> The model expects ${art(c0)} ${lcName(c0)} (${pct(v0[argmax(v0)])})` +
+    (fps != null ? `, and ${esc(pl)} threw strike one to ${pct(fps)} of hitters in the title game` : "") +
+    `. ${esc(last)} swung at ${swung} of ${H.first_n} first pitches.`;
+  if (fps != null && fps >= 0.65 && (H.first_swing || 0) <= 0.34) s += " He has been taking strike one, and this pitcher throws it: be ready to swing at a first-pitch strike.";
+  else if (fps != null && fps < 0.55) s += " Strike one isn't automatic from this pitcher, so it's fine to take until he shows one.";
+  else if ((H.first_swing || 0) >= 0.5) s += ` He's aggressive early; the first pitch is most likely ${art(c0)} ${lcName(c0)}.`;
+  plan.push(s);
+
+  const fbh = mix("hitter")[0], gH = H.groups.hitter;
+  s = `<b>Hitter's counts.</b> The model has ${esc(pl)} throwing the fastball ${pct(fbh)} of the time when behind (${pct(p.class_mix.FB)} overall). ` +
+    (gH.n ? `${esc(last)} swung at ${fmt(gH.swing)} of pitches when ahead (${gH.n} pitches).` : `${esc(last)} never got ahead in the count.`) +
+    (fbh - p.class_mix.FB > 0.05 ? " Sit fastball when ahead." : " He doesn't lean on the fastball when behind; hunt a zone, not a pitch type.");
+  plan.push(s);
+
+  const v2 = mix("two"), c2 = CLS[argmax(v2)], g2 = H.groups.two;
+  const P2 = predict({ ...S, balls: 0, strikes: 2, prevc: "FB", prevr: "called", r: [0, 0, 0], stand: side }, S.pitcher);
+  const where = P2 ? spot(P2.loc[c2][0], P2.loc[c2][1], side) : "";
+  s = `<b>Two strikes.</b> Expect ${art(c2)} ${lcName(c2)} (${pct(v2[argmax(v2)])})${where ? `, aimed ${where}` : ""}.` +
+    (PC ? ` ${esc(pl)} struck out ${Math.round((PC.putaway || 0) * PC.reached_two)} of ${PC.reached_two} hitters who reached two strikes.` : "") +
+    ` ${esc(last)} missed on ${fmt(g2.whiff)} of his two-strike swings and struck out ${H.k} time${H.k === 1 ? "" : "s"} in ${H.pa} PA.` +
+    ((g2.whiff || 0) >= 0.25 ? ` Shorten up and spoil the ${lcName(c2)}${where ? " " + where : ""}.` : " He has made contact with two strikes; keep that approach.");
+  plan.push(s);
+
+  if (H.whiff != null && team.whiff != null)
+    plan.push(`<b>Overall.</b> ${esc(last)} swung at ${pct(H.swing)} of pitches and missed ${pct(H.whiff)} of swings, against ${pct(team.swing)} and ${pct(team.whiff)} for ${teamName(H.team)} as a team.`);
+  plan.push(`<b>Sample size.</b> ${H.pitches} pitches in one game, from several pitchers. Treat these as hints; each added game firms them up.`);
+
+  const head = `<tr><th>Situation</th><th class="r">${esc(last)} swing</th><th class="r">${esc(last)} whiff</th><th>Model: ${esc(pl)} vs ${side}HB</th><th></th></tr>`;
+  const rows = GROUP_ORDER.map(k => { const g = H.groups[k], m = mix(k);
+    return `<tr><td>${esc(G.group_labels[k])}</td><td class="r num">${fmt(g.swing)} <span class="small">(${g.n})</span></td><td class="r num">${fmt(g.whiff)}</td><td>${stackBar(m)}</td><td>${topLabel(m)}</td></tr>`; }).join("");
+
+  el("matchup").innerHTML = `
+    <div class="row" style="justify-content:space-between;gap:8px">
+      <h3>Matchup: ${esc(name)} vs ${esc(p.name)}</h3>
+      <div class="row" style="gap:6px"><span class="chip real">Bats ${H.bats || "?"}</span><span class="chip">${H.hits} H in ${H.pa} PA · ${H.bb + H.hbp} BB/HBP · ${H.k} K</span></div>
+    </div>
+    ${known ? "" : `<p class="note">His batting side isn't in the play-by-play, so the plan uses the Batter setting above (${S.stand === "R" ? "right" : "left"}-handed).</p>`}
+    <ul>${plan.map(x => `<li>${x}</li>`).join("")}</ul>
+    <div class="scroll"><table>${head}${rows}</table></div>
+    <p class="note">Swing and whiff columns are real (number of pitches in brackets); the bar is the model's pitch mix for ${esc(pl)} in those counts.</p>
+    <div><span class="small">TITLE-GAME AT-BATS</span><ul class="note" style="margin-top:4px">${H.lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>`;
+}
+
+function situationText() {
+  const p = B.pitchers[S.pitcher];
+  const runners = ["1st", "2nd", "3rd"].filter((_, i) => S.r[i]).join(", ") || "bases empty";
+  const prev = S.prevc === "none" ? "first pitch of the at-bat" : `after ${art(S.prevc)} ${lcName(S.prevc)} (${{ ball: "ball", called: "called strike", whiff: "swinging strike", foul: "foul" }[S.prevr]})`;
+  return `${p.name}: ${S.balls}-${S.strikes} count, ${S.outs} out, ${runners}, vs ${S.stand}HB, ${prev}, time through the order ${S.tto}. Trust in MLB patterns ${S.tau.toFixed(2)}.`;
+}
+
+// ----- situational practice (situations + approach: Little League University, "Situational Hitting 101") -----
+const ALL_COUNTS = ["0-0", "1-0", "0-1", "2-0", "1-1", "0-2", "3-0", "2-1", "1-2", "3-1", "2-2", "3-2"];
+const SITS = [
+  { id: "hr", title: "Hit-and-run", state: "Runner on 1st, 1 out, hitter's count", outs: [1], r: [1, 0, 0],
+    counts: ["1-0", "2-1", "1-1"], rep: { balls: 1, strikes: 0, prevc: "FB", prevr: "ball" },
+    why: "Puts the defense in motion to open holes in the infield, and avoids the double play.",
+    job: "Hard base hit on the ground. Worst case: a ground-ball out that still moves the runner.",
+    approach: ["Swing at everything except a ball in the dirt; the runner is going.",
+      "Read the pitch early and hit it where it's pitched: pull the inside pitch, go the other way on the outside pitch.",
+      "Keep it on the ground and out of the middle of the field."],
+    productive: "ground-ball out that moves the runner (no double play)" },
+  { id: "r2", title: "Runner on 2nd, no outs: move him over", state: "Runner on 2nd, 0 outs", outs: [0], r: [0, 1, 0],
+    counts: ALL_COUNTS, rep: { balls: 1, strikes: 1, prevc: "FB", prevr: "ball" },
+    why: "A runner on 3rd with 1 out lets the next hitter score him with a productive out.",
+    job: "Hard base hit up the middle or to the right side. Worst case: a ground-ball out that gets the runner to 3rd.",
+    approach: ["Look for a pitch you can hit on the ground back up the middle (left of the shortstop) or to the right side.",
+      "Handle the bat head and stay on top of the ball.",
+      "Bunting is always an option here: moving the runner with a bunt beats failing with a swing."],
+    productive: "ground ball to the right side or a good bunt (runner to 3rd)" },
+  { id: "r3b", title: "Runner on 3rd, < 2 outs, infield back", state: "Runner on 3rd, 0 or 1 out, infield playing back", outs: [0, 1], r: [0, 0, 1],
+    counts: ALL_COUNTS, rep: { balls: 1, strikes: 1, prevc: "FB", prevr: "ball" },
+    why: "With the infield back the defense is conceding the run. Take it every time.",
+    job: "Hard base hit. Worst case: a ground ball to the shortstop or second baseman, which scores the run.",
+    approach: ["Check where the infield is playing before every pitch.",
+      "Look for a pitch to hit on the ground to the middle of the field.",
+      "Handle the bat head, stay on top and hit the ball where it's pitched."],
+    productive: "ground ball to SS or 2B (run scores)" },
+  { id: "r3i", title: "Runner on 3rd, < 2 outs, infield in", state: "Runner on 3rd, 0 or 1 out, infield drawn in", outs: [0, 1], r: [0, 0, 1],
+    counts: ALL_COUNTS, rep: { balls: 1, strikes: 1, prevc: "FB", prevr: "ball" },
+    why: "The defense is trying to cut the run off at the plate, so a routine grounder won't score him.",
+    job: "Drive the ball hard through or over the drawn-in infield.",
+    approach: ["Don't change your swing to lift the ball; change your pitch selection.",
+      "Look for a pitch up in the zone, the easiest one to drive into the outfield.",
+      "A hard ground ball can still get through a drawn-in infield."],
+    productive: "fly ball deep enough to score the runner" },
+];
+const sitCache = {};
+function stateMix(pitcher, outs, r, side, counts) {
+  const ck = [pitcher, S.tau, outs.join(""), r.join(""), side, counts.length].join("|");
+  if (sitCache[ck]) return sitCache[ck];
+  const L = B.pitchers[pitcher].throws === "L", rs = r.join(""), cs = new Set(counts), os = new Set(outs.map(String));
+  const s = [0, 0, 0]; let n = 0;
+  for (const [k, raw] of Object.entries(B.pred)) {
+    const p = k.split("|");
+    if (!cs.has(p[0]) || !os.has(p[3]) || p[4] !== rs || (L ? flip(p[5]) : p[5]) !== side) continue;
+    const ms = B.models.map((_, i) => shift(raw[i].map(v => v / 1000), pitcher));
+    CLS.forEach((_, j) => (s[j] += ms.reduce((t, m) => t + m[j], 0) / ms.length)); n++;
+  }
+  return (sitCache[ck] = n ? s.map(v => v / n) : null);
+}
+function regionProb(f, x0, x1, z0, z1) {
+  const n = 36, dx = (x1 - x0) / n, dz = (z1 - z0) / n; let s = 0;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) s += f(x0 + (i + .5) * dx, z0 + (j + .5) * dz) * dx * dz;
+  return s;
+}
+let sitTab = "rep";
+function showTab(t) {
+  sitTab = t;
+  el("tabRep").setAttribute("aria-selected", String(t === "rep")); el("tabSit").setAttribute("aria-selected", String(t === "sit"));
+  el("tabRep").tabIndex = t === "rep" ? 0 : -1; el("tabSit").tabIndex = t === "sit" ? 0 : -1;
+  el("panelRep").hidden = t !== "rep"; el("panelSit").hidden = t !== "sit";
+}
+el("tabRep").onclick = () => showTab("rep");
+el("tabSit").onclick = () => showTab("sit");
+el("tabRep").parentElement.addEventListener("keydown", e => {
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  const t = sitTab === "rep" ? "sit" : "rep"; showTab(t); el(t === "rep" ? "tabRep" : "tabSit").focus();
+});
+
+function renderSituations() {
+  const p = B.pitchers[S.pitcher], side = S.stand, sideName = side === "R" ? "right-handed" : "left-handed";
+  const pl = p.name.split(" ").slice(-1)[0];
+  const fbVelo = Math.max(...Object.entries(p.velo).filter(([t]) => PT_CLASS[t] === "FB").map(([, v]) => v), -Infinity);
+  el("sitIntro").innerHTML = `How to execute the three situations from <i>Situational Hitting 101</i> against <b>${esc(p.name)}</b>, for a ${sideName} hitter (change it with the Batter control at the top). Each card pairs the hitter's job with what this pitcher is likely to throw in that exact base-out state, then a practice round to rehearse it.`;
+  el("sitCards").innerHTML = SITS.map(sit => {
+    const mix = stateMix(S.pitcher, sit.outs, sit.r, side, sit.counts);
+    const empty = stateMix(S.pitcher, sit.outs, [0, 0, 0], side, sit.counts);
+    if (!mix) return "";
+    const P = predict({ ...S, ...sit.rep, outs: sit.outs[0], r: sit.r, stand: side }, S.pitcher);
+    const c = CLS[argmax(mix)], { f } = density(P);
+    const aim = P.loc[c], fbAim = P.loc.FB;
+    const dFB = mix[0] - empty[0];
+    const lean = Math.abs(dFB) < 0.02 ? "about the same mix as with the bases empty"
+      : `${dFB > 0 ? "more" : "fewer"} fastballs than with the bases empty (${dFB > 0 ? "+" : ""}${(dFB * 100).toFixed(0)} pts)`;
+    const ins = [];
+    ins.push(`Model: ${art(c)} ${lcName(c)} is most likely (${pct(mix[argmax(mix)])}), ${lean}. Expect it ${spot(aim[0], aim[1], side)}.`);
+    if (sit.id === "hr") {
+      const dirt = regionProb(f, -2, 2, 0.4, 1.0);
+      ins.push(`About ${pct(dirt)} of his pitches here are likely to end up below a foot, in or near the dirt: those are the only ones to let go.`);
+    } else if (sit.id === "r2") {
+      const rightSideHalf = side === "R" ? [0, SZ.half] : [-SZ.half, 0];
+      const pr = regionProb(f, rightSideHalf[0], rightSideHalf[1], SZ.bot, SZ.top), pz = zoneProb(f);
+      ins.push(`${pct(pr)} of his pitches here land in the ${side === "R" ? "outer" : "inner"} half of the zone, the half that's easiest to hit to the right side for a ${sideName} hitter (${pct(pz)} in the zone overall).`);
+    } else if (sit.id === "r3b") {
+      const low = regionProb(f, -SZ.half, SZ.half, SZ.bot, (SZ.bot + SZ.top) / 2);
+      ins.push(`${pct(low)} of his pitches here are in the lower half of the zone, the easiest pitches to keep on the ground.`);
+    } else {
+      const up = regionProb(f, -SZ.half, SZ.half, SZ.top - (SZ.top - SZ.bot) / 3, SZ.top);
+      ins.push(`Only ${pct(up)} of his pitches here are in the upper third of the zone. His fastball aim is ${fbAim[1].toFixed(1)} ft high, so ${fbAim[1] >= 2.8 ? "the fastball up is the pitch to hunt" : "be patient: the pitch up may only come once per at-bat"}.`);
+    }
+    const mixTxt = CLS.map((k, j) => mix[j] >= 0.005 ? `${pct(mix[j])} ${k === "FB" ? "fastballs" : k === "BRK" ? "breaking balls" : "changeups/offspeed"}` : null).filter(Boolean).join(" / ");
+    return `<article class="sitcard">
+      <div><h3>${esc(sit.title)}</h3><span class="small">${esc(sit.state)}</span></div>
+      <p class="job"><b>The job.</b> ${esc(sit.job)} <span class="note">${esc(sit.why)}</span></p>
+      <div><h4>Approach</h4><ul>${sit.approach.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>
+      <div><h4>Against ${esc(pl)}</h4><div class="row" style="gap:8px;margin:4px 0 6px">${stackBar(mix)}${topLabel(mix)}</div><ul>${ins.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>
+      <div><h4>Practice round</h4>
+        <p class="note">10 pitches per hitter with the situation called out loud before each one. Throw about ${mixTxt}${isFinite(fbVelo) ? ` (his fastball is ~${fbVelo} mph, so use a machine or a thrower who can change speeds)` : ""}, with the ${lcName(c)} ${spot(aim[0], aim[1], side)}.</p>
+        <div class="score"><b>2 pts</b><span>hard base hit (line drive or hard ground ball)</span><b>1 pt</b><span>${esc(sit.productive)}</span><b>0</b><span>anything else</span></div>
+        <p class="small">Score each rep; 12+ of 20 points is a good round.</p>
+      </div>
+    </article>`;
+  }).join("");
+}
+
+// ----- export -----
+const isDark = () => { const t = document.documentElement.getAttribute("data-theme");
+  return t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches); };
+let printTheme;
+addEventListener("beforeprint", () => {
+  const r = document.documentElement; printTheme = r.getAttribute("data-theme");
+  if (B && isDark()) { r.setAttribute("data-theme", "light"); render(true); }
+});
+addEventListener("afterprint", () => {
+  const r = document.documentElement;
+  if (printTheme === null) r.removeAttribute("data-theme"); else r.setAttribute("data-theme", printTheme);
+  if (B) render(true);
+});
+el("expPdf").onclick = () => { el("expMsg").textContent = "In the print window, choose Save as PDF."; window.print(); };
+el("expHtml").onclick = () => {
+  if (!B) return;
+  const p = B.pitchers[S.pitcher];
+  const clean = id => {
+    const n = el(id).cloneNode(true);
+    n.querySelectorAll("button.linkbtn").forEach(b => b.replaceWith(document.createTextNode(b.textContent)));
+    n.querySelectorAll("[hidden]").forEach(e => e.removeAttribute("hidden"));   // export both report tabs
+    n.querySelectorAll(".no-print, button, select, input, .tip").forEach(e => e.remove());
+    n.removeAttribute("id"); n.querySelectorAll("[id]").forEach(e => e.removeAttribute("id"));
+    return n;
+  };
+  const loc = clean("locCard");
+  const c = document.createElement("canvas"), h = el("heat");
+  c.width = h.width; c.height = h.height;
+  const x = c.getContext("2d"); x.drawImage(h, 0, 0); x.drawImage(el("flight"), 0, 0);
+  const img = document.createElement("img");
+  img.src = c.toDataURL("image/png"); img.alt = "Predicted location heatmap"; img.width = 300;
+  loc.querySelector(".plate").replaceWith(img);
+  const title = `Scouting report: ${p.name}`;
+  const fonts = document.querySelector('link[href*="fonts.googleapis"]');
+  const doc = `<!DOCTYPE html>
+<html lang="en" data-theme="${isDark() ? "dark" : "light"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>${fonts ? fonts.outerHTML : ""}
+<style>${document.querySelector("style").textContent}
+.print-only { display: block !important; }</style></head>
+<body><div class="wrap">
+<header style="display:grid;gap:6px"><h1>${esc(title)}</h1><p class="sub">${esc(situationText())}</p>
+<p class="note">Exported ${new Date().toLocaleString()} from D-III Next-Pitch Scout. Predictions are model output; counts, swings and results are real (title game, ${esc(B.game ? B.game.date : "")}).</p></header>
+<div class="grid2">${clean("callCard").outerHTML}${loc.outerHTML}</div>
+${clean("reportCard").outerHTML}
+</div></body></html>`;
+  const url = URL.createObjectURL(new Blob([doc], { type: "text/html" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = `Scouting report - ${p.name.replace(/[^\w .-]+/g, "")}.html`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  el("expMsg").textContent = `Downloaded "${a.download}". It opens in any browser and can be emailed or printed.`;
+};
+
+// ----- pitch flight animation (catcher's view) -----
+const FL = { landed: [], active: null, queue: 0, speed: "slow", raf: 0, P: null };
+const CAM = { D: 7, ex: 0, ez: 2.6, y0: 54 };   // eye 7 ft behind the plate at 2.6 ft; release ~54 ft out
+const BREAK = { FB: [-0.5, -0.8], BRK: [1.4, -1.8], OFF: [-1.1, -1.5] };           // [arm→glove, hump] in ft, RHP
+const TYPE_BREAK = { ST: [1.9, -1.2], CU: [0.7, -2.6], KC: [0.7, -2.6], SV: [1.3, -2.1], SI: [-0.9, -0.5], FC: [0.4, -0.7], FS: [-0.6, -2.0] };
+const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+function pickW(pairs) { let r = Math.random() * pairs.reduce((a, q) => a + q[1], 0); for (const [k, w] of pairs) if ((r -= w) <= 0) return k; return pairs[pairs.length - 1][0]; }
+
+function samplePitch(P) {
+  const p = B.pitchers[S.pitcher], L = p.throws === "L", hnd = L ? -1 : 1, k = p.command_k;
+  const cls = pickW(CLS.map((c, i) => [c, P.ens[i]]));
+  const split = pitchSplit(S.pitcher, cls), type = split.length ? pickW(split) : null;
+  const velo = (type && p.velo[type] ? p.velo[type] : cls === "FB" ? 88 : 78) + gauss() * 0.8;
+  const [[a, b], [, d]] = B.resid_cov[cls], sb = L ? -b : b;           // same covariance as the heatmap
+  const l11 = k * Math.sqrt(a), l21 = k * sb / Math.sqrt(a), l22 = Math.sqrt(Math.max(k * k * d - l21 * l21, 1e-6));
+  const g1 = gauss(), g2 = gauss();
+  const x = P.loc[cls][0] + l11 * g1, z = P.loc[cls][1] + l21 * g1 + l22 * g2;
+  const [bx, bz] = TYPE_BREAK[type] || BREAK[cls];
+  return { cls, type, velo, x, z, bx: bx * hnd, bz, rx: -1.9 * hnd, rz: 5.8,
+    inZone: Math.abs(x) <= SZ.half && z >= SZ.bot && z <= SZ.top };
+}
+// straight line from release to the plate, bent so the break shows up late; ends exactly at (x, z)
+const posAt = (q, t) => [q.rx + (q.x - q.rx) * t + q.bx * (t * t - t), CAM.y0 * (1 - t), q.rz + (q.z - q.rz) * t + q.bz * (t * t - t)];
+function proj(x, y, z) {
+  const s = CAM.D / (CAM.D + y), { X, Z, pw } = heatGrid;
+  // ball drawn ~1.5x true size so it reads mid-flight
+  return [X(CAM.ex + (x - CAM.ex) * s), Z(CAM.ez + (z - CAM.ez) * s), Math.max(2, 0.18 * s * pw / (HX[1] - HX[0]))];
+}
+function sizeFlight() {
+  const cv = el("flight"), dpr = window.devicePixelRatio || 1;
+  cv.style.width = "300px"; cv.style.height = "340px"; cv.width = 300 * dpr; cv.height = 340 * dpr;
+  cv.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+function drawFlight() {
+  const ctx = el("flight").getContext("2d"); ctx.clearRect(0, 0, 300, 340);
+  if (!heatGrid) return;
+  const { X, Z } = heatGrid, n = FL.landed.length;
+  FL.landed.forEach((q, i) => {
+    const latest = i === n - 1 && !FL.active;
+    const cx = Math.min(HX[1] - 0.08, Math.max(HX[0] + 0.08, q.x)), cz = Math.min(HZ[1] - 0.08, Math.max(HZ[0] + 0.08, q.z));  // keep wild ones on the chart
+    ctx.beginPath(); ctx.arc(X(cx), Z(cz), latest ? 6.5 : 4.5, 0, 2 * Math.PI);
+    ctx.globalAlpha = latest ? 1 : 0.8; ctx.fillStyle = css("--" + q.cls.toLowerCase()); ctx.fill();
+    ctx.globalAlpha = 1; ctx.lineWidth = latest ? 2 : 1; ctx.strokeStyle = css("--ink"); ctx.stroke();
+  });
+  const A = FL.active; if (!A || !A.trail.length) return;
+  ctx.lineCap = "round"; ctx.strokeStyle = css("--" + A.q.cls.toLowerCase());
+  for (let i = 1; i < A.trail.length; i++) {
+    const [x0, y0] = A.trail[i - 1], [x1, y1, r1] = A.trail[i];
+    ctx.globalAlpha = (i / A.trail.length) * 0.55; ctx.lineWidth = Math.max(1, r1 * 1.4);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  const [sx, sy, r] = A.trail[A.trail.length - 1];
+  ctx.beginPath(); ctx.arc(sx, sy, r, 0, 2 * Math.PI); ctx.fillStyle = "#fbfbf7"; ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = "#c8312b"; ctx.stroke();
+}
+function flightStatus(q) {
+  const inz = FL.landed.filter(v => v.inZone).length;
+  el("flightMsg").textContent = q
+    ? `${q.type ? PT_NAME[q.type] : CLS_NAME[q.cls]}, ${q.velo.toFixed(0)} mph, ${q.inZone ? "in the zone" : "out of the zone"} · ${inz} of ${FL.landed.length} thrown in the zone`
+    : "";
+}
+function land(q) { FL.landed.push(q); if (FL.landed.length > 40) FL.landed.shift(); drawFlight(); flightStatus(q); }
+function nextPitch() {
+  if (FL.active || FL.queue <= 0 || !FL.P || !heatGrid) return;
+  FL.queue--;
+  const q = samplePitch(FL.P);
+  if (reduceMotion()) { land(q); nextPitch(); return; }
+  const dur = (CAM.y0 / (q.velo * 1.4667)) * 1000 * (FL.speed === "slow" ? 4 : 1);
+  const A = (FL.active = { q, t0: performance.now(), dur, trail: [] });
+  const step = now => {
+    if (FL.active !== A) return;
+    const t = Math.min(1, (now - A.t0) / A.dur);
+    A.trail.push(proj(...posAt(q, t))); if (A.trail.length > 28) A.trail.shift();
+    drawFlight();
+    if (t < 1) { FL.raf = requestAnimationFrame(step); return; }
+    FL.active = null; land(q);
+    if (FL.queue > 0) setTimeout(nextPitch, 280);
+  };
+  FL.raf = requestAnimationFrame(step);
+}
+function stopFlight(clear) {
+  cancelAnimationFrame(FL.raf); FL.active = null; FL.queue = 0;
+  if (clear) { FL.landed = []; flightStatus(null); }
+  drawFlight();
+}
+function renderSpeed() { seg("speed", [["slow", "Slow-mo"], ["real", "Real speed"]], () => FL.speed, v => { FL.speed = v; renderSpeed(); }); }
+el("throw1").onclick = () => { FL.queue += 1; nextPitch(); };
+el("throw10").onclick = () => { FL.queue += 10; nextPitch(); };
+el("throwClear").onclick = () => stopFlight(true);
+
+// ----- scorecard -----
+function renderScorecard() {
+  const M = B.metrics.pitch_type;
+  const evs = [...new Set(M.map(r => r.eval))];
+  const order = ["cv-by-game", "future seasons, mix-adjusted"].concat(evs.filter(e => e.startsWith("transfer")));
+  const label = e => e === "cv-by-game" ? "Across games" : e.startsWith("future") ? "Future seasons" : e.replace("transfer: ", "").replace(" -> ", " → ");
+  const names = ["Multinomial logistic", "Random forest", "Gradient boosting", "Ensemble (average)"];
+  const rowsN = [["Baseline: pitcher's overall mix", "Baseline: known overall mix"], ["Baseline: mix by count", "Baseline: by-count mix"]]
+    .concat(names.map(n => [MODEL_SHORT[n] || n, n]));
+  const get = (m, e) => M.find(r => r.model === m && r.eval === e);
+  const best = {}; order.forEach(e => (best[e] = Math.min(...rowsN.map(([, m]) => get(m, e)).filter(Boolean).map(r => r.log_loss))));
+  let h = `<tr><th>Pitch-class model</th>${order.map(e => `<th class="r">${label(e)}<br>log loss</th><th class="r">acc.</th>`).join("")}</tr>`;
+  h += `<tr><td class="note">Trained on</td>${order.map(e => `<td class="note r" colspan="2">${e.startsWith("transfer") ? "the other pitcher" : "same pitcher"}</td>`).join("")}</tr>`;
+  h += rowsN.map(([lab, m]) => `<tr><td>${lab}</td>${order.map(e => { const r = get(m, e); return r ? `<td class="r num ${r.log_loss === best[e] ? "best" : ""}">${r.log_loss.toFixed(3)}</td><td class="r num">${pct(r.accuracy)}</td>` : "<td></td><td></td>"; }).join("")}</tr>`).join("");
+  el("clfTable").innerHTML = h;
+
+  const TC = B.metrics.tau_curve || [];
+  const dirs = [...new Set(TC.map(r => r.direction))], taus = [...new Set(TC.map(r => r.tau))];
+  const avg = t => TC.filter(r => r.tau === t).reduce((a, r) => a + r.log_loss, 0) / dirs.length;
+  const bestT = taus.reduce((a, t) => (avg(t) < avg(a) ? t : a), taus[0]);
+  el("tauTable").innerHTML = `<tr><th>Trust</th>${dirs.map(d => `<th class="r">${label(d)}</th>`).join("")}<th class="r">Average</th></tr>` +
+    taus.map(t => `<tr><td class="num">${t.toFixed(2)}${t === 0 ? " (mix only)" : t === 1 ? " (full model)" : ""}</td>${dirs.map(d => `<td class="r num">${TC.find(r => r.tau === t && r.direction === d).log_loss.toFixed(3)}</td>`).join("")}<td class="r num ${t === bestT ? "best" : ""}">${avg(t).toFixed(3)}</td></tr>`).join("");
+
+  const L = B.metrics.location;
+  const lnames = ["Baseline: mean by pitch class", "Linear regression", "Random forest", "Gradient boosting", "Ensemble (average)"];
+  const lev = [...new Set(L.map(r => r.eval))];
+  const tr = lev.filter(e => e.startsWith("transfer"));
+  const lval = (m, t, es) => es.map(e => L.find(r => r.model === m && r.target === t && r.eval === e)).filter(Boolean).reduce((a, r, _, arr) => a + r.rmse / arr.length, 0);
+  el("locTable").innerHTML = `<tr><th>Model</th><th class="r">Side,<br>across games</th><th class="r">Height,<br>across games</th><th class="r">Side,<br>transfer</th><th class="r">Height,<br>transfer</th></tr>` +
+    lnames.map(n => `<tr><td>${n}</td>${[["plate_x", ["cv-by-game"]], ["plate_z", ["cv-by-game"]], ["plate_x", tr], ["plate_z", tr]].map(([t, es]) => `<td class="r num">${lval(n, t, es).toFixed(3)}</td>`).join("")}</tr>`).join("");
+
+  const agg = {};
+  const canon = f => (["count", "prev_class", "prev_result", "stand", "pitcher"].find(c => f.startsWith(c)) || f.replace(/_\d+$/, ""));
+  B.metrics.importance.forEach(r => { const k = canon(r.feature); agg[k] = (agg[k] || 0) + r.importance; });
+  const imp = Object.entries(agg).sort((a, b) => b[1] - a[1]).slice(0, 8), mx = imp[0][1];
+  const lab = { pitcher: "Which MLB pitcher", stand: "Batter side (same/opposite)", count: "Count", strikes: "Strikes", balls: "Balls", pitch_count: "Pitch count",
+    inning: "Inning", score_diff: "Score margin", outs_when_up: "Outs", prev_class: "Previous pitch type", prev_result: "Previous pitch result", tto: "Times through order", r1: "Runner on 1st", r2: "Runner on 2nd", r3: "Runner on 3rd" };
+  el("impTable").innerHTML = `<tr><th>Input</th><th>Share of random-forest importance</th></tr>` +
+    imp.map(([f, v]) => `<tr><td>${lab[f] || f}</td><td><div class="cellbar"><div class="bar"><i style="width:${v / mx * 100}%;background:var(--fb)"></i></div><span class="num">${pct(v)}</span></div></td></tr>`).join("");
+
+  const T = B.training_pitchers || {};
+  el("trainTable").innerHTML = `<tr><th>Pitcher</th><th>Throws</th><th class="r">Pitches</th><th>Mix</th></tr>` +
+    Object.entries(T).map(([n, t]) => `<tr><td>${esc(n)}</td><td>${t.throws}</td><td class="r num">${t.n.toLocaleString()}</td><td><div class="stack" title="${CLS.map(c => CLS_NAME[c] + " " + pct(t.mix[c])).join(", ")}">${CLS.map(c => t.mix[c] > 0.005 ? `<i style="flex:${t.mix[c]};background:var(--${c.toLowerCase()})"></i>` : "").join("")}</div></td></tr>`).join("");
+}
+
+// keepFlight: redraw only (theme change, lineup switch) without clearing thrown pitches
+function render(keepFlight) {
+  if (!B) return;
+  validPrev();
+  renderControls();
+  const P = predict(S, S.pitcher);
+  if (!P) return;
+  if (!keepFlight) stopFlight(true);
+  FL.P = P;
+  renderCall(P); renderHeat(P); sizeFlight(); drawFlight(); renderSpeed();
+  renderReport(); renderGame(); renderSituations();
+  el("callSituation").textContent = situationText();
+}
+
+resetForm();
+fetch("model_bundle.json").then(r => r.json()).then(b => {
+  B = b;
+  if (typeof B.tau === "number") S.tau = B.tau;
+  Object.entries(B.pitchers).forEach(([n, p]) => { p.name = n; p.throws = "R"; });
+  const pi = Object.values(B.pitchers);
+  D3_STRIKE = pi.reduce((a, p) => a + p.real.strike_pct * p.real.pitches, 0) / pi.reduce((a, p) => a + p.real.pitches, 0);
+  renderForm(); applyCustoms(); renderScorecard(); render();
+}).catch(() => { el("callName").textContent = "Model data didn't load. Reload the page."; });
+initStore();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => B && render(true));
+new MutationObserver(() => B && render(true)).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "_help": "Add your own pitchers here. type: FF SI FC SL ST CU KC SV CH FS. usage = % of pitches (rescaled to 100). velo = mph. strike_pct is optional (leave null to use the D-III average). throws: R or L.",
+  "pitchers": [
+    {
+      "name": "Example Lefty",
+      "team": "Example U",
+      "throws": "L",
+      "strike_pct": 62,
+      "pitches": [
+        {"type": "FF", "usage": 55, "velo": 85},
+        {"type": "CU", "usage": 30, "velo": 72},
+        {"type": "CH", "usage": 15, "velo": 78}
+      ]
+    }
+  ]
+}

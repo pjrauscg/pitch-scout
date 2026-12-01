@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pitch Video Charting</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Same palette and type as the scouting tool. Layout: setup band, then the video stage beside the pitch log. */
+:root {
+  color-scheme: light;
+  --bg: #f4f5f3; --surface: #fcfcfb; --ink: #15191c; --ink-2: #4c5459; --ink-3: #7c858a; --line: #dde1de;
+  --accent: #1f4e79; --accent-soft: #e3ecf5; --fb: #2a78d6; --brk: #eb6834; --off: #1baf7a; --warn: #fab219; --err: #d03b3b;
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #121416; --surface: #1a1d1f; --ink: #eef0ee; --ink-2: #b9c0c3; --ink-3: #848c90; --line: #2d3235;
+    --accent: #8fb8e3; --accent-soft: #1f2d3a; --fb: #3987e5; --brk: #d95926; --off: #199e70;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121416; --surface: #1a1d1f; --ink: #eef0ee; --ink-2: #b9c0c3; --ink-3: #848c90; --line: #2d3235;
+  --accent: #8fb8e3; --accent-soft: #1f2d3a; --fb: #3987e5; --brk: #d95926; --off: #199e70;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font-body); }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 24px 20px 56px; display: grid; gap: 20px; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; margin: 0; text-wrap: balance; }
+h1 { font-size: 40px; line-height: 1.05; } h2 { font-size: 26px; } h3 { font-size: 19px; color: var(--ink-2); }
+p { margin: 0; max-width: 72ch; }
+.sub { color: var(--ink-2); }
+.note { font-size: 13px; color: var(--ink-2); }
+.small { font-size: 12px; color: var(--ink-3); }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 14px; align-content: start; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px 18px; }
+.ctl { display: grid; gap: 6px; align-content: start; }
+.ctl > span { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); }
+select, input[type="text"], input[type="number"] { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%; }
+input[type="file"] { font: inherit; color: var(--ink-2); max-width: 100%; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; flex-wrap: wrap; }
+.seg button { font: 500 14px var(--font-body); border: 0; background: transparent; color: var(--ink-2); padding: 6px 10px; cursor: pointer; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+.btn { font: 500 14px var(--font-body); padding: 7px 12px; border-radius: 6px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+.btn.primary { background: var(--accent); color: var(--surface); }
+.btn.quiet { border-color: var(--line); color: var(--ink-2); }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn kbd { font: 500 11px var(--font-mono); border: 1px solid currentColor; border-radius: 3px; padding: 0 4px; margin-left: 6px; opacity: .8; }
+button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a { color: var(--accent); }
+.main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 980px) { .main { grid-template-columns: 1fr; } }
+.stage { position: relative; background: #000; border-radius: 8px; overflow: hidden; min-height: 200px; display: grid; place-items: center; }
+.stage video { display: block; width: 100%; max-height: 70vh; object-fit: contain; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: default; }
+.stage canvas.aim { cursor: crosshair; }
+.stage .empty { position: absolute; color: #c9cfd2; font-size: 14px; text-align: center; padding: 20px; pointer-events: none; }
+.readout { font: 13px var(--font-mono); color: var(--ink-2); }
+.guide { border-left: 3px solid var(--accent); padding: 6px 10px; background: var(--accent-soft); border-radius: 0 6px 6px 0; font-size: 14px; }
+.guide.warn { border-color: var(--warn); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-weight: 500; color: var(--ink-3); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+td.r, th.r { text-align: right; }
+td select { padding: 3px 4px; font-size: 13px; min-width: 70px; }
+tr.cur td { background: var(--accent-soft); }
+.scroll { overflow-x: auto; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.stat { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.stat b { display: block; font: 600 22px var(--font-display); }
+.stat span { font-size: 12px; color: var(--ink-3); }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.err { color: var(--err); }
+details summary { cursor: pointer; color: var(--accent); }
+ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header style="display:grid;gap:6px">
+    <div class="row" style="justify-content:space-between"><h1>Pitch video charting</h1><a class="btn quiet" href="index.html" style="text-decoration:none">← Back to the scouting tool</a></div>
+    <p class="sub">Measure speed and location from game footage, build a pitcher's arsenal, and line each pitch up with the play-by-play. Free: everything runs in this browser and the video never leaves your computer.</p>
+  </header>
+
+  <section class="card" aria-label="Set up">
+    <h2>1. Set up</h2>
+    <div class="controls">
+      <label class="ctl" for="file"><span>Video file</span><input type="file" id="file" accept="video/*,.mov,.mp4,.m4v"></label>
+      <label class="ctl" for="pitcherSel"><span>Pitcher</span><select id="pitcherSel"></select></label>
+      <label class="ctl" for="pname" id="pnameWrap"><span>Pitcher name</span><input type="text" id="pname" maxlength="40" placeholder="Name"></label>
+      <div class="ctl"><span>Throws</span><div class="seg" id="throws"></div></div>
+      <div class="ctl"><span>Camera</span><div class="seg" id="view"></div></div>
+      <div class="ctl"><span>Camera recorded at</span><div class="seg" id="capfps"></div><span class="small" id="capNote"></span></div>
+      <div class="ctl"><span>Mark arrival at</span><div class="seg" id="landmark"></div></div>
+      <label class="ctl" for="filefps"><span>File frame rate</span><input type="number" id="filefps" min="10" max="1000" step="0.01"><span class="small" id="fpsNote">Read from the file when it loads.</span></label>
+    </div>
+    <details>
+      <summary>Getting good numbers</summary>
+      <ul class="note" style="margin:8px 0 0;padding-left:18px;display:grid;gap:4px">
+        <li><b>Frame rate is everything for speed.</b> At 30 fps one frame of error is about ±6 mph; at 120–240 fps (phone slo-mo) it's ±1–2 mph. Set "Camera recorded at" to what the camera captured, even if the file plays back slowed down.</li>
+        <li><b>Best angle:</b> behind the pitcher (center field), steady, with the mound and plate both in frame. Behind home plate also works. A side view gives speed but not location.</li>
+        <li><b>Release frame:</b> the first frame where the ball has left his fingers. <b>Arrival:</b> the frame the ball reaches the catcher's glove (easiest to see) or crosses the front of the plate.</li>
+        <li>Location is rough: it uses the plate's width (17 in) as a ruler, so set the plate on a frame where it's clearly visible.</li>
+      </ul>
+    </details>
+  </section>
+
+  <div class="main">
+    <section class="card" aria-label="Mark pitches">
+      <h2>2. Mark pitches</h2>
+      <div class="stage" id="stage">
+        <video id="vid" playsinline muted preload="auto"></video>
+        <canvas id="ov"></canvas>
+        <div class="empty" id="empty">Choose a video file above.<br>It plays here; nothing is uploaded.</div>
+      </div>
+      <div class="row" style="justify-content:space-between">
+        <div class="row" style="gap:6px">
+          <button type="button" class="btn quiet" id="b10" aria-label="Back 10 frames">−10</button>
+          <button type="button" class="btn quiet" id="b1" aria-label="Back 1 frame">−1</button>
+          <button type="button" class="btn" id="play" aria-label="Play or pause">Play</button>
+          <button type="button" class="btn quiet" id="f1" aria-label="Forward 1 frame">+1</button>
+          <button type="button" class="btn quiet" id="f10" aria-label="Forward 10 frames">+10</button>
+        </div>
+        <span class="readout" id="readout">Frame – · 0.00 s</span>
+      </div>
+      <input type="range" id="scrub" min="0" max="0" step="1" value="0" aria-label="Video position" style="width:100%;accent-color:var(--accent)">
+      <div class="row" style="gap:8px">
+        <button type="button" class="btn" id="calib">Set plate<kbd>C</kbd></button>
+        <button type="button" class="btn primary" id="mRel">Mark release<kbd>R</kbd></button>
+        <button type="button" class="btn primary" id="mArr">Mark arrival<kbd>A</kbd></button>
+        <button type="button" class="btn quiet" id="skipLoc">No location</button>
+        <button type="button" class="btn quiet" id="cancel">Cancel<kbd>Esc</kbd></button>
+      </div>
+      <p class="guide" id="guide" role="status"></p>
+      <p class="small">Keys: ← → one frame, Shift + ← → ten frames, Space play/pause.</p>
+    </section>
+
+    <section class="card" aria-label="Pitches">
+      <div class="row" style="justify-content:space-between"><h2>3. Pitches</h2><span class="note" id="count"></span></div>
+      <div class="scroll"><table id="log"></table></div>
+      <h3>Arsenal from this chart</h3>
+      <div class="stats" id="ars"></div>
+      <div class="scroll"><table id="arsTable"></table></div>
+      <p class="note" id="arsNote"></p>
+      <div class="row" style="gap:8px">
+        <button type="button" class="btn quiet" id="suggest">Suggest pitch types</button>
+        <button type="button" class="btn primary" id="saveP">Use as pitcher in the scouting tool</button>
+        <button type="button" class="btn" id="csv">Download chart (.csv)</button>
+        <button type="button" class="btn quiet" id="clearAll">Clear chart</button>
+      </div>
+      <p class="note" id="msg" role="status"></p>
+    </section>
+  </div>
+</div>
+
+<script>
+// ---------- constants ----------
+const PT_NAME = { FF: "4-seam fastball", SI: "Sinker / 2-seam", FC: "Cutter", SL: "Slider", ST: "Sweeper", CU: "Curveball",
+  KC: "Knuckle curve", SV: "Slurve", CH: "Changeup", FS: "Splitter" };
+const PT_CLASS = { FF: "FB", SI: "FB", FC: "FB", ST: "BRK", SL: "BRK", CU: "BRK", KC: "BRK", SV: "BRK", CH: "OFF", FS: "OFF" };
+const CLS_NAME = { FB: "Fastball", BRK: "Breaking ball", OFF: "Offspeed" };
+const DESC = { ball: "Ball", called_strike: "Called strike", swinging_strike: "Swinging strike", foul: "Foul", hit_into_play: "In play", hit_by_pitch: "Hit by pitch" };
+const LANDMARK_FT = { glove: 57.0, plate: 54.5 };   // from release (~6 ft extension off a 60.5 ft mound)
+const PLATE_FT = 17 / 12;
+const SZ = { top: 3.42, bot: 1.59, half: 0.83 };
+const LS_CHART = "d3scout.videoChart.v1", LS_PITCHERS = "d3scout.customPitchers";
+const el = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const pct = v => (v * 100).toFixed(0) + "%";
+
+// ---------- state ----------
+let LOGS = {}, GAME_ARS = {};
+const C = { pitcher: "", name: "", throws: "R", view: "cf", capFps: 60, landmark: "glove", fileFps: null, fileName: "",
+  cal: null, pitches: [], nextId: 1 };
+const W = { mode: null, calPts: [], release: null, arrival: null };   // in-progress marking
+const store = { load() { try { return JSON.parse(localStorage.getItem(LS_CHART) || "null"); } catch (e) { return null; } },
+  save() { try { localStorage.setItem(LS_CHART, JSON.stringify(C)); } catch (e) {} } };
+
+// ---------- frame-rate from the file header (MP4 / MOV: mdhd timescale + stts sample deltas) ----------
+async function readFps(file) {
+  const rd = async (pos, len) => new DataView(await file.slice(pos, pos + len).arrayBuffer());
+  const boxes = async (start, end) => {
+    const out = []; let p = start;
+    while (p + 8 <= end) {
+      const h = await rd(p, 16); let size = h.getUint32(0), hdr = 8;
+      const type = String.fromCharCode(h.getUint8(4), h.getUint8(5), h.getUint8(6), h.getUint8(7));
+      if (size === 1) { size = Number(h.getBigUint64(8)); hdr = 16; } else if (size === 0) size = end - p;
+      if (size < 8) break;
+      out.push({ type, start: p, body: p + hdr, end: p + size }); p += size;
+    }
+    return out;
+  };
+  const find = (list, t) => list.find(b => b.type === t);
+  const moov = find(await boxes(0, file.size), "moov"); if (!moov) return null;
+  for (const trak of (await boxes(moov.body, moov.end)).filter(b => b.type === "trak")) {
+    const mdia = find(await boxes(trak.body, trak.end), "mdia"); if (!mdia) continue;
+    const kids = await boxes(mdia.body, mdia.end), hdlr = find(kids, "hdlr"), mdhd = find(kids, "mdhd"), minf = find(kids, "minf");
+    if (!hdlr || !mdhd || !minf) continue;
+    const hv = await rd(hdlr.body, 12);
+    if (String.fromCharCode(hv.getUint8(8), hv.getUint8(9), hv.getUint8(10), hv.getUint8(11)) !== "vide") continue;
+    const mv = await rd(mdhd.body, 32), ver = mv.getUint8(0), timescale = ver === 1 ? mv.getUint32(20) : mv.getUint32(12);
+    const stbl = find(await boxes(minf.body, minf.end), "stbl"); if (!stbl) continue;
+    const stts = find(await boxes(stbl.body, stbl.end), "stts"); if (!stts) continue;
+    const sv = await rd(stts.body, Math.min(stts.end - stts.body, 8 + 8 * 4096)), n = sv.getUint32(4);
+    let best = 0, bestDelta = 0;
+    for (let i = 0; i < Math.min(n, 4096); i++) { const cnt = sv.getUint32(8 + i * 8), dl = sv.getUint32(12 + i * 8); if (cnt > best) { best = cnt; bestDelta = dl; } }
+    if (bestDelta) return Math.round((timescale / bestDelta) * 100) / 100;
+  }
+  return null;
+}
+
+// ---------- video + frames ----------
+const vid = el("vid"), ov = el("ov");
+const fps = () => C.fileFps || 30;
+const frameNow = () => Math.floor(vid.currentTime * fps() + 1e-4);
+const totalFrames = () => (isFinite(vid.duration) ? Math.floor(vid.duration * fps()) : 0);
+function seekFrame(f) {
+  if (!vid.src) return;
+  f = Math.max(0, Math.min(totalFrames() - 1, f));
+  vid.pause(); vid.currentTime = (f + 0.5) / fps();
+}
+function readout() {
+  const f = frameNow();
+  el("readout").textContent = vid.src ? `Frame ${f} of ${totalFrames()} · ${vid.currentTime.toFixed(2)} s` : "Frame – · 0.00 s";
+  el("scrub").max = Math.max(0, totalFrames() - 1); el("scrub").value = f;
+  el("play").textContent = vid.paused ? "Play" : "Pause";
+  drawOverlay();
+}
+vid.addEventListener("seeked", readout); vid.addEventListener("timeupdate", readout);
+vid.addEventListener("play", readout); vid.addEventListener("pause", readout);
+el("scrub").addEventListener("input", e => seekFrame(Number(e.target.value)));
+el("play").onclick = () => { if (!vid.src) return; vid.paused ? vid.play() : vid.pause(); };
+[["b10", -10], ["b1", -1], ["f1", 1], ["f10", 10]].forEach(([id, d]) => (el(id).onclick = () => seekFrame(frameNow() + d)));
+
+el("file").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (vid.src) URL.revokeObjectURL(vid.src);
+  vid.src = URL.createObjectURL(f);
+  el("empty").hidden = true;
+  const oldName = C.fileName, sameFile = oldName === f.name;
+  C.fileName = f.name;
+  let r = null; try { r = await readFps(f); } catch (err) { r = null; }
+  if (r) { C.fileFps = r; el("fpsNote").textContent = `Read from the file: ${r} frames per second.`; }
+  else { C.fileFps = C.fileFps || 30; el("fpsNote").textContent = "Couldn't read it from this file; enter it if you know it (30 is assumed)."; }
+  el("filefps").value = C.fileFps;
+  if (!sameFile && C.pitches.length) msg(`Loaded ${f.name}. The chart still holds ${C.pitches.length} pitches from ${oldName || "another video"}; clear it to start fresh.`);
+  if (r && r >= 100 && C.capFps < r) { C.capFps = r >= 200 ? 240 : 120; }
+  store.save(); renderSetup(); guide();
+});
+vid.addEventListener("loadedmetadata", () => { sizeOverlay(); seekFrame(0); });
+el("filefps").addEventListener("change", e => { const v = Number(e.target.value); if (v >= 10 && v <= 1000) { C.fileFps = v; store.save(); recompute(); readout(); } });
+addEventListener("resize", () => { sizeOverlay(); drawOverlay(); });
+
+// ---------- overlay: plate ruler, marks ----------
+function sizeOverlay() {
+  const r = vid.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  ov.style.left = vid.offsetLeft + "px"; ov.style.top = vid.offsetTop + "px";
+  ov.style.width = r.width + "px"; ov.style.height = r.height + "px";
+  ov.width = r.width * dpr; ov.height = r.height * dpr;
+  ov.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+// map between page pixels and the video's own pixels (object-fit: contain)
+function geom() {
+  const r = vid.getBoundingClientRect(), vw = vid.videoWidth || 1, vh = vid.videoHeight || 1;
+  const s = Math.min(r.width / vw, r.height / vh), ox = (r.width - vw * s) / 2, oy = (r.height - vh * s) / 2;
+  return { r, s, ox, oy, toV: (cx, cy) => [(cx - r.left - ox) / s, (cy - r.top - oy) / s], toC: (x, y) => [ox + x * s, oy + y * s] };
+}
+function drawOverlay() {
+  const ctx = ov.getContext("2d"), r = vid.getBoundingClientRect();
+  ctx.clearRect(0, 0, r.width, r.height);
+  if (!vid.videoWidth) return;
+  const g = geom(), f = frameNow();
+  const dot = (x, y, col, rad = 6) => { const [cx, cy] = g.toC(x, y); ctx.beginPath(); ctx.arc(cx, cy, rad, 0, 2 * Math.PI); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.stroke(); };
+  if (C.cal) {
+    const [a, b] = [g.toC(C.cal.lx, C.cal.ly), g.toC(C.cal.rx, C.cal.ry)];
+    ctx.strokeStyle = "#fab219"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+    ctx.fillStyle = "#fab219"; ctx.font = "12px IBM Plex Mono, monospace"; ctx.fillText("plate 17 in", a[0], a[1] + 16);
+  }
+  W.calPts.forEach(([x, y]) => dot(x, y, "#fab219", 5));
+  C.pitches.forEach(p => { if (p.bx != null && Math.abs(f - p.arrival) <= 2) dot(p.bx, p.by, css("--" + (PT_CLASS[p.type] || "FB").toLowerCase()) || "#2a78d6"); });
+  ctx.font = "600 13px IBM Plex Sans, sans-serif"; ctx.fillStyle = "#fff";
+  C.pitches.forEach(p => { if (f === p.release) ctx.fillText(`Pitch ${p.id}: release`, 10, 20); else if (f === p.arrival) ctx.fillText(`Pitch ${p.id}: arrival · ${p.velo.toFixed(1)} mph`, 10, 20); });
+  if (W.release != null && f === W.release) ctx.fillText("Release marked", 10, 20);
+}
+ov.addEventListener("click", e => {
+  if (!vid.videoWidth || !W.mode) return;
+  const [x, y] = geom().toV(e.clientX, e.clientY);
+  if (x < 0 || y < 0 || x > vid.videoWidth || y > vid.videoHeight) return;
+  if (W.mode === "cal") {
+    W.calPts.push([x, y]);
+    if (W.calPts.length === 2) {
+      const [[x1, y1], [x2, y2]] = W.calPts.sort((a, b) => a[0] - b[0]);
+      C.cal = { lx: x1, ly: y1, rx: x2, ry: y2 }; W.calPts = []; W.mode = null; store.save(); recompute();
+    }
+  } else if (W.mode === "ball") finishPitch(x, y);
+  guide(); drawOverlay();
+});
+
+// ---------- measuring ----------
+function speedOf(release, arrival) {
+  const n = arrival - release, sec = n / C.capFps;
+  const avgMph = (LANDMARK_FT[C.landmark] / sec) / 1.4667;
+  const mph = avgMph / 0.955;                       // ball loses ~9% from hand to plate; report release (radar-gun) speed
+  return { n, mph, err: mph / n };                  // ±1 frame
+}
+function locOf(bx, by) {
+  if (!C.cal || bx == null || C.view === "side") return [null, null];
+  const ppf = Math.hypot(C.cal.rx - C.cal.lx, C.cal.ry - C.cal.ly) / PLATE_FT;
+  const cx = (C.cal.lx + C.cal.rx) / 2, gy = (C.cal.ly + C.cal.ry) / 2;
+  const xi = (bx - cx) / ppf;
+  return [C.view === "cf" ? -xi : xi, (gy - by) / ppf];   // catcher's view: + = first-base side
+}
+function recompute() {
+  C.pitches.forEach(p => { const s = speedOf(p.release, p.arrival); p.velo = s.mph; p.err = s.err; [p.x, p.z] = locOf(p.bx, p.by); });
+  store.save(); renderLog();
+}
+function startRelease() {
+  if (!vid.src) return msg("Choose a video first.");
+  W.release = frameNow(); W.arrival = null; W.mode = null; guide(); drawOverlay();
+}
+function startArrival() {
+  if (W.release == null) return msg("Mark the release frame first.");
+  const f = frameNow();
+  if (f <= W.release) return msg("Arrival has to come after release. Step forward to where the ball reaches the glove.");
+  W.arrival = f;
+  if (C.cal && C.view !== "side") { W.mode = "ball"; guide(); }
+  else finishPitch(null, null);
+}
+function nextLink() {
+  const used = new Set(C.pitches.map(p => p.link).filter(v => v != null));
+  const last = C.pitches.length ? C.pitches[C.pitches.length - 1].link : -1;
+  const log = LOGS[C.pitcher] || [];
+  for (let i = (last ?? -1) + 1; i < log.length; i++) if (!used.has(i)) return i;
+  return null;
+}
+function finishPitch(bx, by) {
+  const s = speedOf(W.release, W.arrival), [x, z] = locOf(bx, by);
+  const p = { id: C.nextId++, release: W.release, arrival: W.arrival, velo: s.mph, err: s.err, bx, by, x, z, type: suggestOne(s.mph), link: nextLink() };
+  C.pitches.push(p);
+  W.release = W.arrival = null; W.mode = null;
+  store.save(); renderLog(); guide();
+  if (s.mph < 40 || s.mph > 105) msg(`Pitch ${p.id} came out at ${s.mph.toFixed(0)} mph, which is unlikely. Check "Camera recorded at" and the release/arrival frames.`, true);
+  else msg("");
+}
+function cancelMarking() { W.release = W.arrival = null; W.mode = null; W.calPts = []; guide(); drawOverlay(); }
+
+// ---------- pitch types ----------
+function suggestOne(mph) {
+  const ars = GAME_ARS[C.pitcher];
+  if (ars) { let best = null; for (const [t, v] of Object.entries(ars.velo)) if (!best || Math.abs(v - mph) < Math.abs(ars.velo[best] - mph)) best = t; return best; }
+  return "";
+}
+el("suggest").onclick = () => {
+  const ps = C.pitches.filter(p => !p.type); if (!C.pitches.length) return msg("Chart some pitches first.");
+  if (GAME_ARS[C.pitcher]) { C.pitches.forEach(p => { if (!p.type) p.type = suggestOne(p.velo); }); }
+  else {
+    // fastest velocity group = fastball; slower groups left for you to name
+    const sorted = C.pitches.map(p => p.velo).sort((a, b) => b - a); let cut = sorted[sorted.length - 1] - 1;
+    for (let i = 1; i < sorted.length; i++) if (sorted[i - 1] - sorted[i] >= 4) { cut = sorted[i - 1] - 0.01; break; }
+    C.pitches.forEach(p => { if (!p.type && p.velo > cut) p.type = "FF"; });
+  }
+  store.save(); renderLog();
+  msg(GAME_ARS[C.pitcher] ? `Filled ${ps.length} blank types with the closest-velocity pitch in his listed arsenal. Check each one: velocity alone can't tell a 4-seam from a sinker.`
+    : "Marked the fastest group as 4-seam fastballs. Name the slower pitches yourself (slider, curveball, changeup…) from how they move.");
+};
+
+// ---------- rendering ----------
+function seg(id, opts, get, set) {
+  const box = el(id); box.innerHTML = "";
+  opts.forEach(([v, lab]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = lab; b.setAttribute("aria-pressed", String(get() === v)); b.onclick = () => set(v); box.appendChild(b); });
+}
+function renderSetup() {
+  const sel = el("pitcherSel");
+  sel.innerHTML = `<option value="">Someone else (not in the title game)</option>` +
+    Object.keys(LOGS).sort().map(n => `<option value="${esc(n)}">${esc(n)} (title game, ${LOGS[n].length} pitches)</option>`).join("");
+  sel.value = C.pitcher;
+  el("pnameWrap").hidden = !!C.pitcher; el("pname").value = C.name;
+  seg("throws", [["R", "Right"], ["L", "Left"]], () => C.throws, v => { C.throws = v; store.save(); renderSetup(); });
+  seg("view", [["cf", "Behind pitcher"], ["hp", "Behind plate"], ["side", "Side view"]], () => C.view, v => { C.view = v; store.save(); recompute(); renderSetup(); guide(); });
+  seg("capfps", [[30, "30"], [60, "60"], [120, "120"], [240, "240 fps"]], () => C.capFps, v => { C.capFps = v; store.save(); recompute(); renderSetup(); });
+  el("capNote").textContent = `±${(85 / Math.max(1, Math.round(0.45 * C.capFps))).toFixed(1)} mph per frame of error at 85 mph.`;
+  seg("landmark", [["glove", "Catcher's glove"], ["plate", "Front of plate"]], () => C.landmark, v => { C.landmark = v; store.save(); recompute(); renderSetup(); });
+  if (C.fileFps) el("filefps").value = C.fileFps;
+}
+el("pitcherSel").onchange = e => {
+  if (C.pitches.some(p => p.link != null) && C.pitcher !== e.target.value) C.pitches.forEach(p => (p.link = null));
+  C.pitcher = e.target.value; store.save(); renderSetup(); renderLog();
+};
+el("pname").oninput = e => { C.name = e.target.value; store.save(); };
+
+function guide() {
+  const g = el("guide"); g.classList.remove("warn");
+  let t;
+  if (!vid.src) t = "Choose a video, then pick the pitcher and the camera settings.";
+  else if (W.mode === "cal") t = `Click the two front corners of home plate (the widest part, 17 in apart). ${W.calPts.length} of 2 set.`;
+  else if (W.mode === "ball") t = "Click the ball (center of it) on this frame. Or press No location.";
+  else if (W.release == null) t = C.cal || C.view === "side"
+    ? "Step to the first frame where the ball has left his hand, then Mark release."
+    : "Optional first: Set plate on a frame where the plate is clear (needed for location). Then step to the release frame and Mark release.";
+  else t = `Release at frame ${W.release}. Step forward to where the ball reaches the ${C.landmark === "glove" ? "catcher's glove" : "front of the plate"}, then Mark arrival.`;
+  g.textContent = t;
+  ov.classList.toggle("aim", W.mode === "cal" || W.mode === "ball");
+  el("skipLoc").disabled = W.mode !== "ball";
+  el("mArr").disabled = W.release == null;
+}
+el("calib").onclick = () => { if (!vid.src) return msg("Choose a video first."); W.mode = "cal"; W.calPts = []; guide(); drawOverlay(); };
+el("mRel").onclick = startRelease;
+el("mArr").onclick = startArrival;
+el("skipLoc").onclick = () => { if (W.mode === "ball") finishPitch(null, null); };
+el("cancel").onclick = cancelMarking;
+
+function linkLabel(i) {
+  const r = (LOGS[C.pitcher] || [])[i]; if (!r) return "";
+  return `#${i + 1} · inn ${r.inning} · ${r.batter} · ${r.balls}-${r.strikes} · ${DESC[r.desc] || r.desc}`;
+}
+function renderLog() {
+  const log = LOGS[C.pitcher] || [];
+  const typeOpts = t => `<option value=""${t ? "" : " selected"}>?</option>` + Object.keys(PT_NAME).map(k => `<option value="${k}"${k === t ? " selected" : ""}>${k}</option>`).join("");
+  const linkOpts = v => `<option value="">${log.length ? "Not linked" : "No play-by-play"}</option>` + log.map((_, i) => `<option value="${i}"${i === v ? " selected" : ""}>${esc(linkLabel(i))}</option>`).join("");
+  el("log").innerHTML = `<tr><th>#</th><th class="r">mph</th><th class="r">Side, height (ft)</th><th>Type</th><th>Play-by-play pitch</th><th></th></tr>` +
+    (C.pitches.length ? C.pitches.map(p => `<tr data-id="${p.id}">
+      <td><button type="button" class="btn quiet" data-go="${p.id}" title="Jump to release frame" style="padding:2px 8px">${p.id}</button></td>
+      <td class="r num">${p.velo.toFixed(1)} <span class="small">±${p.err.toFixed(1)}</span></td>
+      <td class="r num">${p.x == null ? "–" : `${p.x >= 0 ? "+" : ""}${p.x.toFixed(1)}, ${p.z.toFixed(1)}`}${p.x != null && Math.abs(p.x) <= SZ.half && p.z >= SZ.bot && p.z <= SZ.top ? " <span class=\"small\">zone</span>" : ""}</td>
+      <td><select data-type="${p.id}" aria-label="Pitch type, pitch ${p.id}">${typeOpts(p.type)}</select></td>
+      <td><select data-link="${p.id}" aria-label="Play-by-play pitch for pitch ${p.id}" style="max-width:240px">${linkOpts(p.link)}</select></td>
+      <td><button type="button" class="btn quiet" data-del="${p.id}" aria-label="Delete pitch ${p.id}" style="padding:2px 8px">✕</button></td></tr>`).join("")
+    : `<tr><td colspan="6" class="note">No pitches yet. Mark a release and an arrival to add one.</td></tr>`);
+  el("count").textContent = C.pitches.length ? `${C.pitches.length} charted` : "";
+  renderArsenal();
+}
+el("log").addEventListener("click", e => {
+  const go = e.target.closest("[data-go]"), del = e.target.closest("[data-del]");
+  if (go) { const p = C.pitches.find(q => q.id === Number(go.dataset.go)); if (p) seekFrame(p.release); }
+  if (del) { C.pitches = C.pitches.filter(q => q.id !== Number(del.dataset.del)); store.save(); renderLog(); }
+});
+el("log").addEventListener("change", e => {
+  const t = e.target, id = Number(t.dataset.type || t.dataset.link), p = C.pitches.find(q => q.id === id); if (!p) return;
+  if (t.dataset.type) p.type = t.value; else p.link = t.value === "" ? null : Number(t.value);
+  store.save(); renderArsenal(); drawOverlay();
+});
+
+function arsenal() {
+  const typed = C.pitches.filter(p => p.type), by = {};
+  typed.forEach(p => (by[p.type] = by[p.type] || []).push(p.velo));
+  const rows = Object.entries(by).map(([t, v]) => ({ t, n: v.length, use: v.length / typed.length, avg: v.reduce((a, b) => a + b, 0) / v.length, max: Math.max(...v) }))
+    .sort((a, b) => b.use - a.use);
+  const linked = C.pitches.map(p => p.link != null ? (LOGS[C.pitcher] || [])[p.link] : null).filter(Boolean);
+  const strike = linked.length ? linked.filter(r => r.desc !== "ball" && r.desc !== "hit_by_pitch").length / linked.length : null;
+  const located = C.pitches.filter(p => p.x != null);
+  const zone = located.length ? located.filter(p => Math.abs(p.x) <= SZ.half && p.z >= SZ.bot && p.z <= SZ.top).length / located.length : null;
+  return { rows, typed: typed.length, strike, linked: linked.length, zone, located: located.length };
+}
+function renderArsenal() {
+  const A = arsenal(), stat = (v, l) => `<div class="stat"><b class="num">${esc(v)}</b><span>${l}</span></div>`;
+  const fb = A.rows.filter(r => PT_CLASS[r.t] === "FB");
+  el("ars").innerHTML = stat(C.pitches.length, "pitches charted") +
+    stat(fb.length ? Math.max(...fb.map(r => r.max)).toFixed(1) : "–", "top fastball mph") +
+    stat(A.strike == null ? "–" : pct(A.strike), `strike rate (${A.linked} linked)`) +
+    stat(A.zone == null ? "–" : pct(A.zone), `in the zone (${A.located} located)`);
+  el("arsTable").innerHTML = A.rows.length ? `<tr><th>Pitch</th><th class="r">Thrown</th><th class="r">Usage</th><th class="r">Avg mph</th><th class="r">Top mph</th></tr>` +
+    A.rows.map(r => `<tr><td><span class="swatch" style="background:var(--${PT_CLASS[r.t].toLowerCase()})"></span>${PT_NAME[r.t]}</td><td class="r num">${r.n}</td><td class="r num">${pct(r.use)}</td><td class="r num">${r.avg.toFixed(1)}</td><td class="r num">${r.max.toFixed(1)}</td></tr>`).join("") : "";
+  const untyped = C.pitches.length - A.typed;
+  el("arsNote").textContent = !C.pitches.length ? "The arsenal builds as you chart and name pitch types."
+    : `${untyped ? `${untyped} pitch${untyped === 1 ? " has" : "es have"} no type yet and ${untyped === 1 ? "isn't" : "aren't"} counted. ` : ""}${C.pitches.length < 20 ? "Under 20 pitches, so usage percentages will move a lot as you add more." : ""}`;
+}
+
+// ---------- save / export ----------
+function msg(t, warn) { const m = el("msg"); m.textContent = t; m.classList.toggle("err", !!warn); }
+el("saveP").onclick = () => {
+  const A = arsenal(), name = (C.pitcher || C.name || "").trim();
+  if (!name) return msg("Give the pitcher a name first (Setup).", true);
+  if (!A.rows.length) return msg("Name at least one pitch type first.", true);
+  let all = {}; try { all = JSON.parse(localStorage.getItem(LS_PITCHERS) || "{}"); } catch (e) {}
+  const doc = { name: `${name} (video)`.slice(0, 40), team: "Video chart", throws: C.throws,
+    strike_pct: A.strike != null && A.linked >= 10 ? Math.round(A.strike * 100) : null,
+    pitches: A.rows.map(r => ({ type: r.t, usage: Math.round(r.use * 100), velo: Math.round(r.avg * 2) / 2 })) };
+  const id = doc.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+  all[id] = doc;
+  try { localStorage.setItem(LS_PITCHERS, JSON.stringify(all)); } catch (e) { return msg("Couldn't save in this browser (storage blocked or full).", true); }
+  msg(`Saved "${doc.name}" with ${doc.pitches.length} pitch types. Open the scouting tool (or reload it) and pick him under "Your pitchers".`);
+};
+el("csv").onclick = () => {
+  if (!C.pitches.length) return msg("Nothing charted yet.");
+  const name = C.pitcher || C.name || "", log = LOGS[C.pitcher] || [];
+  const cols = ["pitcher_name", "p_throws", "chart_pitch", "pitch_type", "release_speed", "speed_error_mph", "plate_x", "plate_z",
+    "release_frame", "arrival_frame", "camera_fps", "file_fps", "arrival_landmark", "camera_view", "at_bat_number", "pitch_number", "balls", "strikes", "description", "batter_name", "video_file"];
+  const q = v => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  const lines = [cols.join(",")].concat(C.pitches.map(p => { const r = p.link != null ? log[p.link] : null;
+    return [name, C.throws, p.id, p.type, p.velo.toFixed(1), p.err.toFixed(1), p.x == null ? "" : p.x.toFixed(2), p.z == null ? "" : p.z.toFixed(2),
+      p.release, p.arrival, C.capFps, C.fileFps, C.landmark, C.view, r && r.ab, r && r.pn, r && r.balls, r && r.strikes, r && r.desc, r && r.batter, C.fileName].map(q).join(","); }));
+  const url = URL.createObjectURL(new Blob([lines.join("\n") + "\n"], { type: "text/csv" }));
+  const a = document.createElement("a"); a.href = url; a.download = `video_chart_${(name || "pitcher").replace(/[^\w]+/g, "_")}.csv`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  msg(`Downloaded ${a.download}. Move it into the project's data/ folder to keep it with the other game files.`);
+};
+let clearArmed = false;
+el("clearAll").onclick = () => {
+  if (!clearArmed) { clearArmed = true; el("clearAll").textContent = "Click again to clear"; setTimeout(() => { clearArmed = false; el("clearAll").textContent = "Clear chart"; }, 4000); return; }
+  clearArmed = false; el("clearAll").textContent = "Clear chart";
+  C.pitches = []; C.nextId = 1; C.cal = null; cancelMarking(); store.save(); renderLog(); msg("Chart cleared.");
+};
+
+// ---------- keys ----------
+addEventListener("keydown", e => {
+  if (e.target.closest("input, select, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  if (k === "ArrowLeft" || k === "ArrowRight") { e.preventDefault(); seekFrame(frameNow() + (k === "ArrowRight" ? 1 : -1) * (e.shiftKey ? 10 : 1)); }
+  else if (k === " ") { e.preventDefault(); el("play").click(); }
+  else if (k === "r" || k === "R") startRelease();
+  else if (k === "a" || k === "A") startArrival();
+  else if (k === "c" || k === "C") el("calib").click();
+  else if (k === "Escape") cancelMarking();
+});
+
+// ---------- start ----------
+const saved = store.load(); if (saved) Object.assign(C, saved);
+renderSetup(); renderLog(); guide();
+fetch("model_bundle.json").then(r => r.json()).then(b => {
+  LOGS = (b.game && b.game.pitch_log) || {};
+  Object.entries(b.pitchers || {}).forEach(([n, p]) => { if (/Reported/.test(p.arsenal_source || "")) GAME_ARS[n] = { velo: p.velo }; });
+  if (C.pitcher && !LOGS[C.pitcher]) C.pitcher = "";
+  renderSetup(); renderLog();
+}).catch(() => msg("Couldn't load the play-by-play (model_bundle.json). Charting still works; linking to game pitches won't.", true));
+</script>
+</body>
+</html>

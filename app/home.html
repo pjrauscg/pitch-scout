@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PitchIQ</title>
+<meta name="description" content="PitchIQ: pitch-by-pitch calls, location heat maps and scouting reports for college pitchers.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="pitchiq.css">
+<style>
+/* Landing. Layout: hero splits copy (left) and a live broadcast graphic (right); everything else is a quiet
+   left-aligned column so the strike zone stays the one loud thing on the page. */
+section { padding: 88px 0 0; }
+.hero { padding-top: 56px; }
+.hero .wrap { display: grid; grid-template-columns: 1fr 1.02fr; gap: 56px; align-items: center; }
+.hero h1 { max-width: 9.5ch; }
+.hero .lede { margin-top: 22px; }
+.cta-row { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 30px; align-items: center; }
+.hero .fine { margin-top: 26px; color: var(--chalk-3); font-size: 14px; max-width: 46ch; }
+@media (max-width: 900px) { .hero .wrap { grid-template-columns: 1fr; gap: 36px; } }
+
+/* broadcast graphic */
+.cast { position: relative; background: linear-gradient(180deg, #13243F 0%, #0E1C33 100%); border: 1px solid var(--line);
+  border-radius: 10px; overflow: hidden; box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .7); }
+.bug { display: flex; align-items: stretch; font-family: var(--font-display); font-weight: 800; text-transform: uppercase;
+  font-size: 20px; letter-spacing: .02em; background: #07101F; border-bottom: 1px solid var(--line); }
+.bug > div { padding: 8px 14px; display: flex; align-items: center; gap: 10px; border-right: 1px solid var(--line); }
+.bug .team b { color: var(--led); font-size: 24px; min-width: 14px; text-align: right; }
+.bug .inn { color: var(--chalk-2); }
+.bug .cnt { margin-left: auto; border-right: 0; gap: 16px; }
+.dots { display: inline-flex; gap: 4px; align-items: center; }
+.dots span { font-size: 14px; color: var(--chalk-3); margin-right: 3px; }
+.dots i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--chalk-3); display: inline-block; }
+.dots i.on { background: var(--led); border-color: var(--led); box-shadow: 0 0 8px var(--led-glow); }
+.stage { display: grid; grid-template-columns: 1fr 190px; gap: 0; }
+.stage canvas { display: block; width: 100%; height: auto; }
+.callbox { padding: 18px 18px 14px; border-left: 1px solid var(--line); display: grid; gap: 10px; align-content: start; }
+.callbox .lbl { font-size: 13px; color: var(--chalk-3); }
+.callbox .pitch { font-family: var(--font-display); font-weight: 800; font-size: 34px; text-transform: uppercase; line-height: .9; }
+.callbox .pct { font-size: 52px; line-height: .85; }
+.split { display: flex; gap: 2px; height: 8px; }
+.split i { display: block; height: 100%; transition: flex .6s ease; }
+.split i:first-child { border-radius: 3px 0 0 3px; } .split i:last-child { border-radius: 0 3px 3px 0; }
+.split i.fb { background: var(--fb); } .split i.brk { background: var(--brk); } .split i.off { background: var(--off); }
+.keys { font-size: 13px; color: var(--chalk-2); display: grid; gap: 2px; }
+.result { margin-top: 6px; padding: 8px 10px; background: var(--panel-2); border-left: 3px solid var(--chalk-3); font-size: 14px;
+  opacity: 0; transform: translateY(4px); transition: opacity .35s, transform .35s; }
+.result.show { opacity: 1; transform: none; }
+.result b { display: block; font-family: var(--font-display); font-size: 20px; text-transform: uppercase; letter-spacing: .02em; }
+.lower { display: flex; align-items: center; gap: 0; background: #07101F; border-top: 1px solid var(--line); }
+.lower .who { flex: 1; padding: 10px 16px; display: grid; }
+.lower .who b { font-family: var(--font-display); font-weight: 800; font-size: 22px; text-transform: uppercase; line-height: 1; }
+.lower .who span { font-size: 13px; color: var(--chalk-2); }
+.lower .vs { font-family: var(--font-display); font-weight: 800; color: var(--led-ink); background: var(--led); align-self: stretch;
+  display: grid; place-items: center; padding: 0 14px; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+.player { display: flex; gap: 6px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); background: rgba(7, 16, 31, .5); }
+.player button { font: 500 13px var(--font-body); color: var(--chalk-2); background: transparent; border: 1px solid var(--line);
+  border-radius: 4px; padding: 5px 10px; cursor: pointer; }
+.player button:hover { color: var(--chalk); border-color: var(--chalk-3); }
+.player .of { margin-left: auto; font-size: 13px; color: var(--chalk-3); }
+.cap { padding: 10px 14px 12px; font-size: 13px; color: var(--chalk-3); border-top: 1px solid var(--line); }
+@media (max-width: 560px) { .stage { grid-template-columns: 1fr; } .callbox { border-left: 0; border-top: 1px solid var(--line); }
+  .bug { font-size: 16px; } .bug > div { padding: 6px 9px; } .bug .inn { display: none; } }
+
+/* scoreboard strip */
+.board { margin-top: 88px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: rgba(7, 16, 31, .55); }
+.board .wrap { display: grid; grid-template-columns: repeat(4, 1fr); }
+.board .cell { padding: 26px 20px; border-left: 1px solid var(--line); display: grid; gap: 6px; }
+.board .cell:first-child { border-left: 0; padding-left: 0; }
+.board .led { font-size: 54px; line-height: .9; }
+.board span { color: var(--chalk-2); font-size: 15px; max-width: 22ch; }
+@media (max-width: 760px) { .board .wrap { grid-template-columns: 1fr 1fr; } .board .cell:nth-child(3) { border-left: 0; padding-left: 0; }
+  .board .cell { border-top: 1px solid var(--line); } .board .cell:nth-child(-n+2) { border-top: 0; } }
+
+/* steps */
+.head { display: grid; gap: 14px; margin-bottom: 40px; }
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-top: 2px solid var(--chalk); }
+.step { padding: 22px 28px 0 0; display: grid; gap: 10px; align-content: start; }
+.step + .step { padding-left: 28px; border-left: 1px solid var(--line); }
+.step .led { font-size: 64px; line-height: .8; }
+.step p { color: var(--chalk-2); }
+@media (max-width: 820px) { .steps { grid-template-columns: 1fr; } .step + .step { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); margin-top: 20px; } }
+
+/* report */
+.report .wrap { display: grid; grid-template-columns: 1fr 1.05fr; gap: 56px; align-items: start; }
+.feats { list-style: none; padding: 0; margin: 28px 0 0; display: grid; gap: 0; }
+.feats li { padding: 14px 0; border-top: 1px solid var(--line); display: grid; gap: 2px; }
+.feats li b { font-weight: 600; }
+.feats li span { color: var(--chalk-2); font-size: 15px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.card .top { padding: 18px 20px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; align-items: end; flex-wrap: wrap; }
+.card .top b { font-family: var(--font-display); font-weight: 800; font-size: 30px; text-transform: uppercase; line-height: .95; display: block; }
+.card .top span { color: var(--chalk-2); font-size: 14px; }
+.tag { font-size: 12px; padding: 3px 8px; border-radius: 99px; border: 1px solid var(--off); color: var(--chalk); white-space: nowrap; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
+.tiles div { padding: 14px 16px; border-left: 1px solid var(--line); }
+.tiles div:first-child { border-left: 0; }
+.tiles .led { font-size: 34px; line-height: 1; display: block; }
+.tiles span { font-size: 13px; color: var(--chalk-2); }
+.card table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.card th, .card td { padding: 9px 16px; text-align: left; border-bottom: 1px solid var(--line); }
+.card th { color: var(--chalk-3); font-weight: 500; font-size: 13px; }
+.card td.num { width: 1%; white-space: nowrap; }
+.stack { display: flex; gap: 2px; height: 12px; min-width: 110px; }
+.stack i { display: block; height: 100%; }
+.stack i:first-child { border-radius: 3px 0 0 3px; } .stack i:last-child { border-radius: 0 3px 3px 0; }
+.stack i.fb { background: var(--fb); } .stack i.brk { background: var(--brk); } .stack i.off { background: var(--off); }
+.card .notes { padding: 16px 20px 18px; display: grid; gap: 8px; color: var(--chalk-2); font-size: 15px; }
+.card .notes p::before { content: ""; display: inline-block; width: 6px; height: 6px; background: var(--led); margin: 0 10px 2px 0; }
+.card .src { padding: 0 20px 18px; color: var(--chalk-3); font-size: 13px; }
+@media (max-width: 900px) { .report .wrap { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .tiles { grid-template-columns: 1fr 1fr; } .tiles div:nth-child(3) { border-left: 0; } .tiles div { border-top: 1px solid var(--line); } }
+
+/* testing */
+.proof { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.proof > div { padding: 28px; display: grid; gap: 12px; align-content: start; background: var(--panel); }
+.proof > div + div { border-left: 1px solid var(--line); background: transparent; }
+.proof .led { font-size: 88px; line-height: .8; }
+.proof .big { font-family: var(--font-display); font-weight: 800; font-size: 48px; line-height: .9; text-transform: uppercase; color: var(--chalk); }
+.proof p { color: var(--chalk-2); }
+.proof .k { font-size: 20px; font-weight: 600; color: var(--chalk); }
+.after { margin-top: 22px; display: flex; gap: 20px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+@media (max-width: 820px) { .proof { grid-template-columns: 1fr; } .proof > div + div { border-left: 0; border-top: 1px solid var(--line); } }
+
+/* closing */
+.close .wrap { border-top: 2px solid var(--chalk); padding-top: 40px; display: flex; flex-wrap: wrap; gap: 24px; align-items: end; justify-content: space-between; }
+.close h2 { max-width: 12ch; }
+</style>
+</head>
+<body>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="PitchIQ home"><img src="brand/pitchiq-wordmark-on-dark.svg" alt="PitchIQ"></a>
+    <nav aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#report">The report</a>
+      <a href="#testing">Testing</a>
+      <a class="btn small" href="tool.html">Scout a pitcher</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <h1>Know the next pitch before it's thrown</h1>
+      <p class="lede">PitchIQ gives your staff a pitch-by-pitch call on any pitcher: what's coming, where it's headed, and how he works every count. Built for college coaches and scouts getting ready for the next series.</p>
+      <div class="cta-row">
+        <a class="btn" href="tool.html">Scout a pitcher</a>
+        <a class="btn ghost" href="#how">How it works</a>
+      </div>
+      <p class="fine">Models trained on 51,043 real MLB pitches, then fitted to your pitcher's arsenal and command.</p>
+    </div>
+
+    <figure class="cast" style="margin:0" aria-label="Replay of an at-bat with PitchIQ's call before each pitch">
+      <div class="bug" aria-hidden="true">
+        <div class="team">END <b>3</b></div>
+        <div class="team">DEN <b>3</b></div>
+        <div class="inn">Bot 8</div>
+        <div class="cnt">
+          <span class="dots"><span>B</span><i></i><i></i><i></i></span>
+          <span class="dots"><span>S</span><i></i><i></i></span>
+          <span class="dots"><span>O</span><i class="on"></i><i class="on"></i></span>
+        </div>
+      </div>
+      <div class="stage">
+        <canvas id="zone" width="380" height="380" aria-label="Predicted location heat map with strike zone"></canvas>
+        <div class="callbox" aria-live="polite">
+          <span class="lbl">PitchIQ call</span>
+          <span class="pitch" id="cPitch">Sweeper</span>
+          <span class="pct led" id="cPct">53%</span>
+          <div class="split" id="cSplit"><i class="fb"></i><i class="brk"></i><i class="off"></i></div>
+          <div class="keys">
+            <span><i class="sw fb"></i>Fastball <span id="kFb" class="num"></span></span>
+            <span><i class="sw brk"></i>Breaking ball <span id="kBrk" class="num"></span></span>
+            <span id="cMeta"></span>
+          </div>
+          <div class="result" id="cResult"><span>Result</span><b id="cResText">Ball</b></div>
+        </div>
+      </div>
+      <div class="lower">
+        <div class="who"><b>Brady Stuart</b><span>Right-hander, Endicott</span></div>
+        <div class="vs" aria-hidden="true">VS</div>
+        <div class="who" style="text-align:right"><b>Jack Rollo</b><span>Bats left, Denison</span></div>
+      </div>
+      <div class="player">
+        <button type="button" id="pPrev" aria-label="Previous pitch">Back</button>
+        <button type="button" id="pPlay">Pause</button>
+        <button type="button" id="pNext" aria-label="Next pitch">Next</button>
+        <span class="of" id="pOf">Pitch 1 of 10</span>
+      </div>
+      <figcaption class="cap">Replay of Jack Rollo's 10-pitch walk against Brady Stuart, 2026 D-III championship. Counts and results are real; pitch types weren't tracked, so each call assumes the previous pitch was PitchIQ's top call.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<div class="board" role="list">
+  <div class="wrap">
+    <div class="cell" role="listitem"><span class="led num">51,043</span><span>MLB pitches the models learned from</span></div>
+    <div class="cell" role="listitem"><span class="led num">3</span><span>models compared on every call</span></div>
+    <div class="cell" role="listitem"><span class="led num">15,696</span><span>game situations scored in advance</span></div>
+    <div class="cell" role="listitem"><span class="led num">312</span><span>title-game pitches charted, pitch by pitch</span></div>
+  </div>
+</div>
+
+<section id="how">
+  <div class="wrap">
+    <div class="head">
+      <h2>From arsenal to call in three steps</h2>
+      <p class="lede">No tracking system needed. If you know what a pitcher throws, PitchIQ can scout him.</p>
+    </div>
+    <ol class="steps" style="list-style:none;margin:0;padding:0">
+      <li class="step"><span class="led" aria-hidden="true">1</span><h3>Load the pitcher</h3><p>Pick an arm from the title game, or enter your own: each pitch type, how often he throws it, and his velo.</p></li>
+      <li class="step"><span class="led" aria-hidden="true">2</span><h3>Set the situation</h3><p>Count, batter side, outs, runners, what he just threw and how the hitter handled it.</p></li>
+      <li class="step"><span class="led" aria-hidden="true">3</span><h3>Get the call</h3><p>Each model's odds for fastball, breaking ball and offspeed, a heat map of where it's going, and how often it lands in the zone.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section id="report" class="report">
+  <div class="wrap">
+    <div>
+      <h2>A scouting report built for the dugout</h2>
+      <p class="lede" style="margin-top:18px">Every pitcher gets a one-page report your staff can read between innings, print, or send to the bullpen coach.</p>
+      <ul class="feats">
+        <li><b>Pitch mix by count</b><span>Fastball, breaking and offspeed for all 12 counts, split by right- and left-handed hitters.</span></li>
+        <li><b>How he really works counts</b><span>Strike rate, whiffs, putaway rate and how often he gets ahead, counted from real games.</span></li>
+        <li><b>The other dugout</b><span>Each opposing hitter's swing habits by count, with a matchup plan for the at-bat.</span></li>
+        <li><b>Ready to share</b><span>Save as a PDF or download a single file that opens anywhere.</span></li>
+      </ul>
+    </div>
+    <article class="card" aria-label="Sample scouting report: Brady Stuart">
+      <div class="top">
+        <div><b>Brady Stuart</b><span>Right-hander, Endicott</span></div>
+        <span class="tag">Arsenal reported</span>
+      </div>
+      <div class="tiles">
+        <div><span class="led num">69%</span><span>strikes</span></div>
+        <div><span class="led num">78%</span><span>first-pitch strikes</span></div>
+        <div><span class="led num">4</span><span>swinging strikes</span></div>
+        <div><span class="led num">2/1</span><span>strikeouts / walks</span></div>
+      </div>
+      <table>
+        <thead><tr><th>Count</th><th>Vs right-handed hitters</th><th></th><th>Vs left-handed hitters</th><th></th></tr></thead>
+        <tbody><tr><td class="num">0-0</td><td><div class="stack" role="img" aria-label="Fastball 45%, breaking ball 55%"><i class="fb" style="flex:0.449"></i><i class="brk" style="flex:0.551"></i></div></td><td class="num">55%</td><td><div class="stack" role="img" aria-label="Fastball 46%, breaking ball 54%"><i class="fb" style="flex:0.458"></i><i class="brk" style="flex:0.542"></i></div></td><td class="num">54%</td></tr><tr><td class="num">2-0</td><td><div class="stack" role="img" aria-label="Fastball 45%, breaking ball 55%"><i class="fb" style="flex:0.45"></i><i class="brk" style="flex:0.55"></i></div></td><td class="num">55%</td><td><div class="stack" role="img" aria-label="Fastball 46%, breaking ball 54%"><i class="fb" style="flex:0.459"></i><i class="brk" style="flex:0.541"></i></div></td><td class="num">54%</td></tr><tr><td class="num">0-2</td><td><div class="stack" role="img" aria-label="Fastball 43%, breaking ball 57%"><i class="fb" style="flex:0.433"></i><i class="brk" style="flex:0.567"></i></div></td><td class="num">57%</td><td><div class="stack" role="img" aria-label="Fastball 44%, breaking ball 56%"><i class="fb" style="flex:0.444"></i><i class="brk" style="flex:0.556"></i></div></td><td class="num">56%</td></tr><tr><td class="num">3-2</td><td><div class="stack" role="img" aria-label="Fastball 44%, breaking ball 56%"><i class="fb" style="flex:0.444"></i><i class="brk" style="flex:0.556"></i></div></td><td class="num">56%</td><td><div class="stack" role="img" aria-label="Fastball 45%, breaking ball 55%"><i class="fb" style="flex:0.451"></i><i class="brk" style="flex:0.549"></i></div></td><td class="num">55%</td></tr></tbody>
+      </table>
+      <div class="notes">
+        <p>Sweeper-first in every count, 54 to 57% of the time.</p>
+        <p>No changeup in the bag, so anything soft is the sweeper.</p>
+        <p>Pounds the zone early: 78% first-pitch strikes in the title game.</p>
+      </div>
+      <p class="src">Tiles count his 42 title-game pitches. Bars: <i class="sw fb"></i>fastball <i class="sw brk"></i>breaking ball, with the percentage shown for breaking.</p>
+    </article>
+  </div>
+</section>
+
+<section id="testing">
+  <div class="wrap">
+    <div class="head">
+      <h2>Tested against what actually happened</h2>
+      <p class="lede">We held back real pitches the models never saw and checked every call against them. Here's what held up, and what didn't.</p>
+    </div>
+    <div class="proof">
+      <div>
+        <span class="led num">10%</span>
+        <p class="k">Sharper calls on pitchers it has studied</p>
+        <p>On held-out MLB games, the best model beat simply knowing a pitcher's mix (log loss 0.775 vs 0.865) and picked the right pitch type 61% of the time, against 56%.</p>
+      </div>
+      <div>
+        <span class="big">Straight talk on new arms</span>
+        <p>When a model trained on one MLB pitcher predicted another, it couldn't beat that pitcher's own mix. So for an arm PitchIQ hasn't studied, it leans on his arsenal by default, and you choose how much to trust the situational read.</p>
+      </div>
+    </div>
+    <div class="after">
+      <p class="muted">Chart your own pitchers' pitch types and their calls sharpen fast.</p>
+      <a class="btn ghost" href="tool.html#scorecard">See the full model scorecard</a>
+    </div>
+  </div>
+</section>
+
+<section class="close">
+  <div class="wrap">
+    <h2>Scout your next opponent</h2>
+    <div class="cta-row" style="margin-top:0">
+      <a class="btn" href="tool.html">Open PitchIQ</a>
+      <a class="btn ghost" href="tool.html#addCard">Add your own pitcher</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <img src="brand/pitchiq-wordmark-on-dark.svg" alt="PitchIQ">
+    <nav aria-label="Footer">
+      <a href="tool.html">Scout a pitcher</a>
+      <a href="#how">How it works</a>
+      <a href="brand.html">Brand kit</a>
+    </nav>
+    <p>Built by Parker at DePauw University. MLB data from Baseball Savant (Statcast); title-game results from the official box score.</p>
+  </div>
+</footer>
+
+<script>
+const DEMO = {"k":0.985,"cov":{"FB":[[0.5909,-0.1496],[-0.1496,0.6235]],"BRK":[[0.4811,-0.2285],[-0.2285,0.8984]],"OFF":[[0.6759,-0.3399],[-0.3399,0.6722]]},"frames":[{"n":1,"count":"0-0","ens":[0.472,0.528,0.0],"loc":{"FB":[-0.0,2.6],"BRK":[0.06,2.07],"OFF":[-0.53,2.15]},"call":"BRK","pitch":"Sweeper","velo":80.5,"zone":0.527,"result":"Ball"},{"n":2,"count":"1-0","ens":[0.466,0.534,0.0],"loc":{"FB":[-0.05,2.64],"BRK":[0.05,2.08],"OFF":[-0.54,2.04]},"call":"BRK","pitch":"Sweeper","velo":80.5,"zone":0.526,"result":"Called strike"},{"n":3,"count":"1-1","ens":[0.464,0.536,0.0],"loc":{"FB":[0.09,2.71],"BRK":[0.09,2.08],"OFF":[-0.41,1.87]},"call":"BRK","pitch":"Sweeper","velo":80.5,"zone":0.521,"result":"Called strike"},{"n":4,"count":"1-2","ens":[0.448,0.552,0.0],"loc":{"FB":[-0.09,2.7],"BRK":[0.14,1.62],"OFF":[-0.49,1.59]},"call":"BRK","pitch":"Sweeper","velo":80.5,"zone":0.461,"result":"Ball"},{"n":5,"count":"2-2","ens":[0.452,0.548,0.0],"loc":{"FB":[-0.0,2.57],"BRK":[0.06,1.85],"OFF":[-0.5,1.8]},"call":"BRK","pitch":"Sweeper","velo":80.5,"zone":0.5,"result":"Ball"},{"n":6,"count":"3-2","ens":[0.455,0.545,0.0],"loc":{"FB":[0.02,2.52],"BRK":[0.03,1.99],"OFF":[-0.46,2.01]},"call":"BRK","pitch":"Sweeper","velo":80.5,"zone":0.518,"result":"Foul"},{"n":7,"count":"3-2","ens":[0.461,0.539,0.0],"loc":{"FB":[-0.03,2.66],"BRK":[-0.0,2.02],"OFF":[-0.53,2.03]},"call":"BRK","pitch":"Sweeper","velo":80.5,"zone":0.518,"result":"Foul"},{"n":8,"count":"3-2","ens":[0.461,0.539,0.0],"loc":{"FB":[-0.03,2.66],"BRK":[-0.0,2.02],"OFF":[-0.53,2.03]},"call":"BRK","pitch":"Sweeper","velo":80.5,"zone":0.518,"result":"Foul"},{"n":9,"count":"3-2","ens":[0.461,0.539,0.0],"loc":{"FB":[-0.03,2.66],"BRK":[-0.0,2.02],"OFF":[-0.53,2.03]},"call":"BRK","pitch":"Sweeper","velo":80.5,"zone":0.518,"result":"Foul"},{"n":10,"count":"3-2","ens":[0.461,0.539,0.0],"loc":{"FB":[-0.03,2.66],"BRK":[-0.0,2.02],"OFF":[-0.53,2.03]},"call":"BRK","pitch":"Sweeper","velo":80.5,"zone":0.518,"result":"Ball \u00b7 walk"}],"tau":0.1};
+const CLS = ["FB", "BRK", "OFF"], NAMES = { FB: "Fastball", BRK: "Breaking ball", OFF: "Offspeed" };
+const cv = document.getElementById("zone"), ctx = cv.getContext("2d");
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const X0 = -1.9, X1 = 1.9, Z0 = 0.55, Z1 = 4.35, ZT = 3.42, ZB = 1.59, ZH = 0.83;
+let cur = 0, shown = null, playing = !reduce, timer = 0, raf = 0;
+
+function size() {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 380;
+  cv.width = w * dpr; cv.height = w * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return w;
+}
+function draw(st) {
+  const W = size(), H = W;
+  const X = x => (x - X0) / (X1 - X0) * W, Z = z => (Z1 - z) / (Z1 - Z0) * H;
+  ctx.clearRect(0, 0, W, H);
+  // heat: mixture of the class distributions, glowing amber
+  const k = DEMO.k, comps = CLS.map((c, i) => {
+    const [[a, b], [, d]] = DEMO.cov[c]; const sa = a * k * k, sb = b * k * k, sd = d * k * k, det = sa * sd - sb * sb;
+    return { w: st.ens[i], mx: st.loc[c][0], mz: st.loc[c][1], sa, sb, sd, det, n: 1 / (2 * Math.PI * Math.sqrt(det)) };
+  }).filter(c => c.w > 0.002);
+  // density on a small grid, then scaled up with smoothing so the glow has soft edges
+  const N = 72, off = document.createElement("canvas"); off.width = N; off.height = N;
+  const oc = off.getContext("2d"), img = oc.createImageData(N, N), vals = new Float32Array(N * N); let max = 0;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = X0 + (i + .5) / N * (X1 - X0), z = Z1 - (j + .5) / N * (Z1 - Z0);
+    let v = 0;
+    for (const c of comps) { const dx = x - c.mx, dz = z - c.mz;
+      v += c.w * c.n * Math.exp(-0.5 * (c.sd * dx * dx - 2 * c.sb * dx * dz + c.sa * dz * dz) / c.det); }
+    vals[j * N + i] = v; if (v > max) max = v;
+  }
+  for (let q = 0; q < N * N; q++) {
+    const t = Math.pow(vals[q] / max, 1.1), o = q * 4;
+    img.data[o] = 255; img.data[o + 1] = Math.round(150 + 95 * t * t); img.data[o + 2] = Math.round(20 + 200 * Math.pow(t, 4));
+    img.data[o + 3] = t < 0.05 ? 0 : Math.round(t * 0.85 * 255);
+  }
+  oc.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; ctx.drawImage(off, 0, 0, W, H);
+  // strike zone with a light glow
+  ctx.save(); ctx.shadowColor = "rgba(242,245,248,.55)"; ctx.shadowBlur = 14;
+  ctx.strokeStyle = css("--chalk"); ctx.lineWidth = 2.5;
+  ctx.strokeRect(X(-ZH), Z(ZT), X(ZH) - X(-ZH), Z(ZB) - Z(ZT)); ctx.restore();
+  ctx.strokeStyle = "rgba(242,245,248,.28)"; ctx.lineWidth = 1;
+  for (let i = 1; i < 3; i++) {
+    const x = -ZH + i * 2 * ZH / 3, z = ZB + i * (ZT - ZB) / 3;
+    ctx.beginPath(); ctx.moveTo(X(x), Z(ZT)); ctx.lineTo(X(x), Z(ZB)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X(-ZH), Z(z)); ctx.lineTo(X(ZH), Z(z)); ctx.stroke();
+  }
+  // plate
+  ctx.fillStyle = "rgba(242,245,248,.5)"; const py0 = Z(0.72);
+  ctx.beginPath(); ctx.moveTo(X(-.71), py0); ctx.lineTo(X(.71), py0); ctx.lineTo(X(.71), py0 + 5); ctx.lineTo(X(0), py0 + 11); ctx.lineTo(X(-.71), py0 + 5); ctx.closePath(); ctx.fill();
+  // aim points
+  CLS.forEach((c, i) => { if (st.ens[i] < 0.01) return;
+    ctx.beginPath(); ctx.arc(X(st.loc[c][0]), Z(st.loc[c][1]), 7, 0, 2 * Math.PI);
+    ctx.fillStyle = css("--" + c.toLowerCase()); ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = "#0A1628"; ctx.stroke(); });
+  ctx.fillStyle = css("--chalk-3"); ctx.font = `500 12px ${css("--font-body")}`;
+  ctx.fillText("Catcher's view", 12, H - 12);
+  ctx.textAlign = "right"; ctx.fillText("Lefty in the box", W - 12, 20); ctx.textAlign = "left";
+}
+const lerp = (a, b, t) => a + (b - a) * t;
+function blend(a, b, t) {
+  return { ens: a.ens.map((v, i) => lerp(v, b.ens[i], t)),
+    loc: Object.fromEntries(CLS.map(c => [c, [lerp(a.loc[c][0], b.loc[c][0], t), lerp(a.loc[c][1], b.loc[c][1], t)]])) };
+}
+function setBug(count) {
+  const [b, s] = count.split("-").map(Number);
+  document.querySelectorAll(".bug .dots")[0].querySelectorAll("i").forEach((d, i) => d.classList.toggle("on", i < b));
+  document.querySelectorAll(".bug .dots")[1].querySelectorAll("i").forEach((d, i) => d.classList.toggle("on", i < s));
+}
+function show(i) {
+  const f = DEMO.frames[i], from = shown || f;
+  cancelAnimationFrame(raf);
+  setBug(f.count);
+  document.getElementById("cPitch").textContent = f.pitch;
+  document.getElementById("cPct").textContent = Math.round(Math.max(...f.ens) * 100) + "%";
+  const sp = document.querySelectorAll("#cSplit i"); f.ens.forEach((v, j) => (sp[j].style.flex = String(v)));
+  document.getElementById("kFb").textContent = Math.round(f.ens[0] * 100) + "%";
+  document.getElementById("kBrk").textContent = Math.round(f.ens[1] * 100) + "%";
+  document.getElementById("cMeta").textContent = `About ${f.velo} mph. In-zone chance ${Math.round(f.zone * 100)}%.`;
+  document.getElementById("pOf").textContent = `Pitch ${f.n} of ${DEMO.frames.length}, ${f.count} count`;
+  const res = document.getElementById("cResult"); res.classList.remove("show");
+  document.getElementById("cResText").textContent = f.result;
+  const t0 = performance.now(), dur = reduce ? 0 : 700;
+  const tick = now => {
+    const t = dur ? Math.min(1, (now - t0) / dur) : 1, e = 1 - Math.pow(1 - t, 3);
+    draw(blend(from, f, e));
+    if (t < 1) raf = requestAnimationFrame(tick); else shown = f;
+  };
+  raf = requestAnimationFrame(tick);
+  setTimeout(() => res.classList.add("show"), reduce ? 0 : 1300);
+  cur = i;
+}
+function schedule() { clearTimeout(timer); if (playing) timer = setTimeout(() => { show((cur + 1) % DEMO.frames.length); schedule(); }, 3400); }
+document.getElementById("pPlay").onclick = e => { playing = !playing; e.target.textContent = playing ? "Pause" : "Play"; schedule(); };
+document.getElementById("pNext").onclick = () => { show((cur + 1) % DEMO.frames.length); schedule(); };
+document.getElementById("pPrev").onclick = () => { show((cur - 1 + DEMO.frames.length) % DEMO.frames.length); schedule(); };
+if (!playing) document.getElementById("pPlay").textContent = "Play";
+addEventListener("resize", () => shown && draw(shown));
+document.fonts.ready.then(() => { show(0); schedule(); });
+</script>
+</body>
+</html>
