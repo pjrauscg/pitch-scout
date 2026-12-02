@@ -1,7 +1,8 @@
 """Streamlit wrapper for the web tool, for Streamlit Community Cloud.
 
-The scouting tool (app/index.html) and the video charting page (app/chart.html) are self-contained HTML/JS pages.
-This app shows both, with the model data (app/model_bundle.json) built into the page instead of fetched,
+The scouting tool (app/index.html) and the video charting page (app/chart.html) and the regression page
+(app/model.html) are self-contained HTML/JS pages.
+This app shows all three, with the model data (app/model_bundle.json) built into the page instead of fetched,
 because Streamlit can't serve the app/ folder as a normal website.
 
 Run locally:   streamlit run streamlit_app.py
@@ -14,7 +15,7 @@ import streamlit as st
 
 ROOT = Path(__file__).resolve().parent
 FETCH = 'fetch("model_bundle.json").then(r => r.json())'
-NEEDED = ("index.html", "chart.html", "model_bundle.json")
+NEEDED = ("index.html", "chart.html", "model.html", "model_bundle.json")
 
 st.set_page_config(page_title="D-III Next-Pitch Scout", page_icon="⚾", layout="wide")
 st.markdown("<style>.block-container{padding-top:1.2rem;padding-bottom:0;max-width:1400px}</style>", unsafe_allow_html=True)
@@ -36,7 +37,7 @@ if missing:
 
 
 @st.cache_data
-def page(name: str, drop: str, bundle_mtime: float, page_mtime: float) -> str:
+def page(name: str, drop: tuple, bundle_mtime: float, page_mtime: float) -> str:
     """Return an HTML page with the bundle inlined. The mtimes are cache keys so edits show up without a restart."""
     html = find(name).read_text(encoding="utf-8")
     bundle = find("model_bundle.json").read_text(encoding="utf-8")
@@ -44,8 +45,8 @@ def page(name: str, drop: str, bundle_mtime: float, page_mtime: float) -> str:
     if html.count(FETCH) != 1:
         raise RuntimeError(f"{name}: expected one model_bundle.json fetch to replace")
     html = html.replace(FETCH, "Promise.resolve(window.__BUNDLE__)")
-    if drop:                                             # links between the two pages: Streamlit uses tabs instead
-        html = html.replace(drop, "")
+    for link in drop:                                    # links between the pages: Streamlit uses tabs instead
+        html = html.replace(link, "")
     safe = bundle.replace("</", "<\\/")                  # keep "</script>" inside the data from closing the tag
     return html.replace("<head>", f"<head>\n<script>window.__BUNDLE__ = {safe};</script>", 1)
 
@@ -54,17 +55,21 @@ def mtime(name: str) -> float:
     return find(name).stat().st_mtime
 
 
-tool, chart = st.tabs(["Scouting tool", "Chart pitches from video"])
+BACK = '<a class="btn quiet" href="index.html" style="text-decoration:none">← Back to the scouting tool</a>'
+TOOL_LINKS = (
+    '<a class="btn no-print" href="chart.html" style="margin-left:auto;text-decoration:none">Chart pitches from video →</a>',
+    '<a class="btn no-print" href="model.html" style="text-decoration:none">Regression model →</a>')
+
+
+def show(name: str, drop: tuple) -> None:
+    st.iframe(page(name, drop, mtime("model_bundle.json"), mtime(name)), height="content")
+
+
+tool, chart, model = st.tabs(["Scouting tool", "Chart pitches from video", "Regression model"])
 with tool:
-    st.iframe(
-        page("index.html",
-             '<a class="btn no-print" href="chart.html" style="margin-left:auto;text-decoration:none">Chart pitches from video →</a>',
-             mtime("model_bundle.json"), mtime("index.html")),
-        height="content")
+    show("index.html", TOOL_LINKS)
 with chart:
     st.caption("Your video plays in your browser and is not uploaded. Charts are saved in this browser only.")
-    st.iframe(
-        page("chart.html",
-             '<a class="btn quiet" href="index.html" style="text-decoration:none">← Back to the scouting tool</a>',
-             mtime("model_bundle.json"), mtime("chart.html")),
-        height="content")
+    show("chart.html", (BACK,))
+with model:
+    show("model.html", (BACK,))

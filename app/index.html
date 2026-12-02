@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 /* Layout idea: a scout's clipboard. Situation controls in one band, the call (pitch + location) side by side,
-   then the written report and the model scorecard below. */
+   then the written report below. */
 :root {
   color-scheme: light;
   --bg: #f4f5f3;
@@ -191,6 +191,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
       <span class="chip assumed">Assumed arsenal</span>
       <span class="chip">Model output</span>
       <a class="btn no-print" href="chart.html" style="margin-left:auto;text-decoration:none">Chart pitches from video →</a>
+      <a class="btn no-print" href="model.html" style="text-decoration:none">Regression model →</a>
     </div>
   </header>
 
@@ -306,18 +307,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
     </div>
   </section>
 
-  <section class="card no-print" aria-label="Model scorecard">
-    <h2>Model scorecard</h2>
-    <p class="note">Log loss rewards honest probabilities (lower is better); accuracy is how often the top pick was right. Every test gives the baselines and models the pitcher's true overall mix. "Across games" and "Future seasons" predict a pitcher the models were trained on. The two transfer columns train on one pitcher and predict the other, which is the situation for every D-III pitcher here.</p>
-    <div class="scroll"><table id="clfTable"></table></div>
-    <div class="grid2">
-      <div style="display:grid;gap:10px"><h3>Transfer log loss by trust level</h3><p class="note">Trust 0 predicts from the pitcher's mix alone; 1 applies the full MLB situational model. The lowest average sets the slider's default.</p><div class="scroll"><table id="tauTable"></table></div></div>
-      <div style="display:grid;gap:10px"><h3>What drives the pitch call</h3><div class="scroll"><table id="impTable"></table></div></div>
-    </div>
-    <div class="grid2">
-      <div style="display:grid;gap:10px"><h3>Location error (feet, lower is better)</h3><div class="scroll"><table id="locTable"></table></div></div>
-      <div style="display:grid;gap:10px"><h3>Training pitchers</h3><div class="scroll"><table id="trainTable"></table></div></div>
-    </div>
+  <section class="card no-print" aria-label="Limits">
     <details>
       <summary>Limits of this tool</summary>
       <ul class="note" style="padding-left:18px;display:grid;gap:6px;margin-top:8px">
@@ -1088,51 +1078,6 @@ el("throw1").onclick = () => { FL.queue += 1; nextPitch(); };
 el("throw10").onclick = () => { FL.queue += 10; nextPitch(); };
 el("throwClear").onclick = () => stopFlight(true);
 
-// ----- scorecard -----
-function renderScorecard() {
-  const M = B.metrics.pitch_type;
-  const evs = [...new Set(M.map(r => r.eval))];
-  const order = ["cv-by-game", "future seasons, mix-adjusted"].concat(evs.filter(e => e.startsWith("transfer")));
-  const label = e => e === "cv-by-game" ? "Across games" : e.startsWith("future") ? "Future seasons" : e.replace("transfer: ", "").replace(" -> ", " → ");
-  const names = ["Multinomial logistic", "Random forest", "Gradient boosting", "Ensemble (average)"];
-  const rowsN = [["Baseline: pitcher's overall mix", "Baseline: known overall mix"], ["Baseline: mix by count", "Baseline: by-count mix"]]
-    .concat(names.map(n => [MODEL_SHORT[n] || n, n]));
-  const get = (m, e) => M.find(r => r.model === m && r.eval === e);
-  const best = {}; order.forEach(e => (best[e] = Math.min(...rowsN.map(([, m]) => get(m, e)).filter(Boolean).map(r => r.log_loss))));
-  let h = `<tr><th>Pitch-class model</th>${order.map(e => `<th class="r">${label(e)}<br>log loss</th><th class="r">acc.</th>`).join("")}</tr>`;
-  h += `<tr><td class="note">Trained on</td>${order.map(e => `<td class="note r" colspan="2">${e.startsWith("transfer") ? "the other pitcher" : "same pitcher"}</td>`).join("")}</tr>`;
-  h += rowsN.map(([lab, m]) => `<tr><td>${lab}</td>${order.map(e => { const r = get(m, e); return r ? `<td class="r num ${r.log_loss === best[e] ? "best" : ""}">${r.log_loss.toFixed(3)}</td><td class="r num">${pct(r.accuracy)}</td>` : "<td></td><td></td>"; }).join("")}</tr>`).join("");
-  el("clfTable").innerHTML = h;
-
-  const TC = B.metrics.tau_curve || [];
-  const dirs = [...new Set(TC.map(r => r.direction))], taus = [...new Set(TC.map(r => r.tau))];
-  const avg = t => TC.filter(r => r.tau === t).reduce((a, r) => a + r.log_loss, 0) / dirs.length;
-  const bestT = taus.reduce((a, t) => (avg(t) < avg(a) ? t : a), taus[0]);
-  el("tauTable").innerHTML = `<tr><th>Trust</th>${dirs.map(d => `<th class="r">${label(d)}</th>`).join("")}<th class="r">Average</th></tr>` +
-    taus.map(t => `<tr><td class="num">${t.toFixed(2)}${t === 0 ? " (mix only)" : t === 1 ? " (full model)" : ""}</td>${dirs.map(d => `<td class="r num">${TC.find(r => r.tau === t && r.direction === d).log_loss.toFixed(3)}</td>`).join("")}<td class="r num ${t === bestT ? "best" : ""}">${avg(t).toFixed(3)}</td></tr>`).join("");
-
-  const L = B.metrics.location;
-  const lnames = ["Baseline: mean by pitch class", "Linear regression", "Random forest", "Gradient boosting", "Ensemble (average)"];
-  const lev = [...new Set(L.map(r => r.eval))];
-  const tr = lev.filter(e => e.startsWith("transfer"));
-  const lval = (m, t, es) => es.map(e => L.find(r => r.model === m && r.target === t && r.eval === e)).filter(Boolean).reduce((a, r, _, arr) => a + r.rmse / arr.length, 0);
-  el("locTable").innerHTML = `<tr><th>Model</th><th class="r">Side,<br>across games</th><th class="r">Height,<br>across games</th><th class="r">Side,<br>transfer</th><th class="r">Height,<br>transfer</th></tr>` +
-    lnames.map(n => `<tr><td>${n}</td>${[["plate_x", ["cv-by-game"]], ["plate_z", ["cv-by-game"]], ["plate_x", tr], ["plate_z", tr]].map(([t, es]) => `<td class="r num">${lval(n, t, es).toFixed(3)}</td>`).join("")}</tr>`).join("");
-
-  const agg = {};
-  const canon = f => (["count", "prev_class", "prev_result", "stand", "pitcher"].find(c => f.startsWith(c)) || f.replace(/_\d+$/, ""));
-  B.metrics.importance.forEach(r => { const k = canon(r.feature); agg[k] = (agg[k] || 0) + r.importance; });
-  const imp = Object.entries(agg).sort((a, b) => b[1] - a[1]).slice(0, 8), mx = imp[0][1];
-  const lab = { pitcher: "Which MLB pitcher", stand: "Batter side (same/opposite)", count: "Count", strikes: "Strikes", balls: "Balls", pitch_count: "Pitch count",
-    inning: "Inning", score_diff: "Score margin", outs_when_up: "Outs", prev_class: "Previous pitch type", prev_result: "Previous pitch result", tto: "Times through order", r1: "Runner on 1st", r2: "Runner on 2nd", r3: "Runner on 3rd" };
-  el("impTable").innerHTML = `<tr><th>Input</th><th>Share of random-forest importance</th></tr>` +
-    imp.map(([f, v]) => `<tr><td>${lab[f] || f}</td><td><div class="cellbar"><div class="bar"><i style="width:${v / mx * 100}%;background:var(--fb)"></i></div><span class="num">${pct(v)}</span></div></td></tr>`).join("");
-
-  const T = B.training_pitchers || {};
-  el("trainTable").innerHTML = `<tr><th>Pitcher</th><th>Throws</th><th class="r">Pitches</th><th>Mix</th></tr>` +
-    Object.entries(T).map(([n, t]) => `<tr><td>${esc(n)}</td><td>${t.throws}</td><td class="r num">${t.n.toLocaleString()}</td><td><div class="stack" title="${CLS.map(c => CLS_NAME[c] + " " + pct(t.mix[c])).join(", ")}">${CLS.map(c => t.mix[c] > 0.005 ? `<i style="flex:${t.mix[c]};background:var(--${c.toLowerCase()})"></i>` : "").join("")}</div></td></tr>`).join("");
-}
-
 // keepFlight: redraw only (theme change, lineup switch) without clearing thrown pitches
 function render(keepFlight) {
   if (!B) return;
@@ -1154,7 +1099,7 @@ fetch("model_bundle.json").then(r => r.json()).then(b => {
   Object.entries(B.pitchers).forEach(([n, p]) => { p.name = n; p.throws = "R"; });
   const pi = Object.values(B.pitchers);
   D3_STRIKE = pi.reduce((a, p) => a + p.real.strike_pct * p.real.pitches, 0) / pi.reduce((a, p) => a + p.real.pitches, 0);
-  renderForm(); applyCustoms(); renderScorecard(); render();
+  renderForm(); applyCustoms(); render();
 }).catch(() => { el("callName").textContent = "Model data didn't load. Reload the page."; });
 initStore();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => B && render(true));

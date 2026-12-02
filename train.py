@@ -401,12 +401,51 @@ for i, k in enumerate(keys):
     pred[k] = [[int(round(v * 1000)) for v in Q[n][i]] for n in MODELS] + \
               [[round(float(loc[c][0][i]), 2), round(float(loc[c][1][i]), 2)] for c in CLASSES]
 
+# ---------------- 6. the regressions written out as points, for the Regression model page (app/model.html) ----------------
+# Both regressions are additive, so each input's effect is the change in score when only that input changes.
+# Balls and strikes are folded into "count"; pitch count and inning follow "tto", exactly as in the prediction grid.
+def tto_row(t): return dict(tto=t, pitch_count={1: 15, 2: 45, 3: 75}[t], inning={1: 2, 2: 5, 3: 7}[t])
+REF = dict(balls=0, strikes=0, count="0-0", prev_class="none", prev_result="none", outs_when_up=0, r1=0, r2=0, r3=0,
+           stand="R", score_diff=0, pitcher=PITCHERS[0], pclass="FB", **tto_row(1))
+short = lambda p: p.split(", ")[1] + " " + p.split(", ")[0]
+LEVELS = {
+    "pitcher": {short(p): dict(pitcher=p) for p in PITCHERS},
+    "count": {f"{b}-{s}": dict(balls=b, strikes=s, count=f"{b}-{s}") for b, s in counts},
+    "prev_class": {c: dict(prev_class=c) for c in ["none"] + CLASSES},
+    "prev_result": {r: dict(prev_result=r) for r in ["none", "ball", "called", "whiff", "foul"]},
+    "stand": {h: dict(stand=h) for h in ["L", "R"]},
+    "outs": {str(o): dict(outs_when_up=o) for o in range(3)},
+    **{r: {str(v): {r: v} for v in (0, 1)} for r in ["r1", "r2", "r3"]},
+    "tto": {str(t): tto_row(t) for t in (1, 2, 3)},
+}
+LEVELS_LOC = {"pclass": {c: dict(pclass=c) for c in CLASSES}, **LEVELS}
+
+
+def points(score, levels):
+    """score(frame) -> array (rows, k). Returns a start value and, per input level, points that average 0 within the input."""
+    base = score(pd.DataFrame([REF]))[0]
+    start, terms = base.copy(), {}
+    for name, lv in levels.items():
+        e = score(pd.DataFrame([{**REF, **ch} for ch in lv.values()])) - base
+        start = start + e.mean(0)
+        terms[name] = {k: (e[i] - e.mean(0)).round(5).tolist() for i, k in enumerate(lv)}
+    return dict(start=start.round(5).tolist(), terms=terms)
+
+
+logit = final_clf["Multinomial logistic"]
+col = [list(logit.classes_).index(c) for c in CLASSES]
+regression = dict(
+    pitch=points(lambda f: logit.decision_function(f[XC])[:, col], LEVELS),
+    location=points(lambda f: np.c_[[final_loc[("Linear regression", t)].predict(f[LC + NUM]) for t in ["plate_x", "plate_z"]]].T,
+                    LEVELS_LOC),
+    expert_mix={short(p): dict(zip(CLASSES, expert_mix[p].round(5).tolist())) for p in PITCHERS}, min_share=MIN_SHARE)
+
 bundle = dict(version=2, tau=TAU, models=MODELS, classes=CLASSES, ref_mix={c: 1.0 for c in CLASSES},
               training_pitchers={p.split(", ")[1] + " " + p.split(", ")[0]: dict(
                   n=metrics["pitchers"][p]["n"], throws=hand[p], mix=metrics["pitchers"][p]["mix"])
                   for p in PITCHERS},
               ref_zone=round(ref_zone, 3), ref_ball=round(ref_ball, 3), resid_cov=resid_cov,
-              command_curve=command_curve, metrics=metrics, pitchers=pitchers, pred=pred,
+              command_curve=command_curve, metrics=metrics, pitchers=pitchers, pred=pred, regression=regression,
               game=game_tendencies(D3))   # real pitcher count tendencies (scouting_stats.py)
 with open(Path(OUT) / "model_bundle.json", "w") as f:
     json.dump(bundle, f, separators=(",", ":"))

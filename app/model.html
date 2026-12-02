@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regression Model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Same palette and type as the scouting tool. Layout: setup band, then the video stage beside the pitch log. */
+:root {
+  color-scheme: light;
+  --bg: #f4f5f3; --surface: #fcfcfb; --ink: #15191c; --ink-2: #4c5459; --ink-3: #7c858a; --line: #dde1de;
+  --accent: #1f4e79; --accent-soft: #e3ecf5; --fb: #2a78d6; --brk: #eb6834; --off: #1baf7a; --warn: #fab219; --err: #d03b3b;
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #121416; --surface: #1a1d1f; --ink: #eef0ee; --ink-2: #b9c0c3; --ink-3: #848c90; --line: #2d3235;
+    --accent: #8fb8e3; --accent-soft: #1f2d3a; --fb: #3987e5; --brk: #d95926; --off: #199e70;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121416; --surface: #1a1d1f; --ink: #eef0ee; --ink-2: #b9c0c3; --ink-3: #848c90; --line: #2d3235;
+  --accent: #8fb8e3; --accent-soft: #1f2d3a; --fb: #3987e5; --brk: #d95926; --off: #199e70;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font-body); }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 24px 20px 56px; display: grid; gap: 20px; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; margin: 0; text-wrap: balance; }
+h1 { font-size: 40px; line-height: 1.05; } h2 { font-size: 26px; } h3 { font-size: 19px; color: var(--ink-2); }
+p { margin: 0; max-width: 72ch; }
+.sub { color: var(--ink-2); }
+.note { font-size: 13px; color: var(--ink-2); }
+.small { font-size: 12px; color: var(--ink-3); }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 14px; align-content: start; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px 18px; }
+.ctl { display: grid; gap: 6px; align-content: start; }
+.ctl > span { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); }
+select, input[type="text"], input[type="number"] { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; flex-wrap: wrap; }
+.seg button { font: 500 14px var(--font-body); border: 0; background: transparent; color: var(--ink-2); padding: 6px 10px; cursor: pointer; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+.btn { font: 500 14px var(--font-body); padding: 7px 12px; border-radius: 6px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+.btn.primary { background: var(--accent); color: var(--surface); }
+.btn.quiet { border-color: var(--line); color: var(--ink-2); }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn kbd { font: 500 11px var(--font-mono); border: 1px solid currentColor; border-radius: 3px; padding: 0 4px; margin-left: 6px; opacity: .8; }
+button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a { color: var(--accent); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-weight: 500; color: var(--ink-3); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+td.r, th.r { text-align: right; }
+.scroll { overflow-x: auto; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.stat { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.stat b { display: block; font: 600 22px var(--font-display); }
+.stat span { font-size: 12px; color: var(--ink-3); }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.err { color: var(--err); }
+details summary { cursor: pointer; color: var(--accent); }
+ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
+
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px; align-items: start; }
+.grid2 > div { min-width: 0; }
+.guide { border-left: 3px solid var(--accent); padding: 6px 10px; background: var(--accent-soft); border-radius: 0 6px 6px 0; }
+.best { font-weight: 700; color: var(--accent); }
+.total td { font-weight: 600; border-top: 2px solid var(--ink-3); }
+.cellbar { display: flex; gap: 8px; align-items: center; }
+.bar { flex: 1; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.bar i { display: block; height: 100%; }
+.stack { display: flex; gap: 2px; height: 14px; min-width: 120px; border-radius: 4px; overflow: hidden; }
+.mixrow { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; align-items: center; font-size: 13px; }
+.mixrow.on { font-weight: 600; }
+.mixrow .stack { height: 24px; }
+.mixrow .stack i { display: grid; place-items: center; min-width: 0; overflow: hidden; }
+.mixrow .stack i span { font: 600 12px var(--font-mono); color: #fff; background: rgba(0,0,0,.5); border-radius: 3px; padding: 0 4px; }
+.chk { display: inline-flex; gap: 4px; align-items: center; margin-right: 10px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header style="display:grid;gap:6px">
+    <div class="row" style="justify-content:space-between"><h1>Regression model</h1><a class="btn quiet" href="index.html" style="text-decoration:none">← Back to the scouting tool</a></div>
+    <p class="sub">See how the regression turns a game situation into a pitch prediction. Change any setting and every number updates.</p>
+    <p class="err" id="err" hidden></p>
+  </header>
+
+  <section class="card" aria-label="Situation">
+    <h2>1. Pick a situation</h2>
+    <div class="controls">
+      <label class="ctl" for="pit"><span>D-III pitcher</span><select id="pit"></select></label>
+      <label class="ctl" for="count"><span>Count (balls-strikes)</span><select id="count"></select></label>
+      <div class="ctl"><span>Batter</span><div><div class="seg" id="stand"></div></div></div>
+      <div class="ctl"><span>Outs</span><div><div class="seg" id="outs"></div></div></div>
+      <div class="ctl"><span>Runners on</span><div id="runners"></div></div>
+      <label class="ctl" for="prevc"><span>Last pitch</span><select id="prevc"></select></label>
+      <label class="ctl" for="prevr"><span>Its result</span><select id="prevr"></select></label>
+      <div class="ctl"><span>Time through the order</span><div><div class="seg" id="tto"></div></div></div>
+      <label class="ctl" for="trust"><span>Trust in MLB patterns: <b class="num" id="trustVal"></b></span><input type="range" id="trust" min="0" max="1" step="0.05"></label>
+    </div>
+  </section>
+
+  <section class="card" aria-label="Pitch regression">
+    <h2>2. Which pitch? (logistic regression)</h2>
+    <p>Each part of the situation adds or takes away points for each pitch. More points means that pitch is more likely.</p>
+    <div class="row"><span class="note">Learned from</span><div class="seg" id="expert"></div></div>
+    <div class="grid2">
+      <div style="display:grid;gap:10px"><h3>Step A: add up the points</h3><div class="scroll"><table id="ptTable"></table></div>
+        <p class="note">To turn points into chances: raise e (about 2.718) to each total, then divide by the sum of all three.</p></div>
+      <div style="display:grid;gap:10px"><h3>Step B: fit it to the D-III pitcher</h3><div class="scroll"><table id="fitTable"></table></div>
+        <p class="note"><b>Lean</b> is how much more (above 1) or less (below 1) than usual MLB pitchers throw that pitch here. <b>Result</b> = his mix × lean raised to the trust setting, rescaled to 100%.</p>
+        <p class="note" id="leanNote"></p>
+        <div class="guide" id="answer"></div></div>
+    </div>
+    <div style="display:grid;gap:10px">
+      <div class="row" style="justify-content:space-between"><h3 id="mixTitle"></h3><label class="row note" for="vary">Change only <select id="vary" style="width:auto"></select></label></div>
+      <p class="note"><span class="swatch" style="background:var(--fb)"></span>Fastball &nbsp; <span class="swatch" style="background:var(--brk)"></span>Breaking ball &nbsp; <span class="swatch" style="background:var(--off)"></span>Changeup. Everything else stays as set above, unless the last pitch would be impossible (no swing and miss before a 3-0 count, for example).</p>
+      <div id="mixChart" style="display:grid;gap:6px"></div>
+    </div>
+  </section>
+
+  <section class="card" aria-label="Location regression">
+    <h2>3. Where? (linear regression)</h2>
+    <p>Same idea, but the points are inches. The total is the spot where the pitch is expected to cross the plate.</p>
+    <div class="row"><span class="note">Pitch</span><div class="seg" id="pclass"></div></div>
+    <div class="grid2">
+      <div class="scroll"><table id="locPts"></table></div>
+      <div><svg id="zone" viewBox="0 0 300 290" role="img" aria-labelledby="zoneCap" style="width:100%;max-width:340px;display:block"></svg><p class="note" id="zoneCap"></p></div>
+    </div>
+    <p class="note">Pitches miss their expected spot by roughly 8 to 11 inches each way (one standard deviation), so treat it as the middle of a wide area. Kershaw is left-handed, so his pitches are flipped to look like a righty's.</p>
+  </section>
+
+  <section class="card no-print" aria-label="Model scorecard">
+    <h2>4. How well it predicts</h2>
+    <p><b>Short version:</b> the models beat a simple guess when they know the pitcher. On a pitcher they have never seen, they do not. That is why the trust setting is low.</p>
+    <p class="note">Log loss rewards honest probabilities (lower is better); accuracy is how often the top pick was right. Every test gives the baselines and models the pitcher's true overall mix. "Across games" and "Future seasons" predict a pitcher the models were trained on. The two transfer columns train on one pitcher and predict the other, which is the situation for every D-III pitcher here.</p>
+    <div class="scroll"><table id="clfTable"></table></div>
+    <div class="grid2">
+      <div style="display:grid;gap:10px"><h3>Transfer log loss by trust level</h3><p class="note">Trust 0 predicts from the pitcher's mix alone; 1 applies the full MLB situational model. The lowest average sets the slider's default.</p><div class="scroll"><table id="tauTable"></table></div></div>
+      <div style="display:grid;gap:10px"><h3>What drives the pitch call</h3><div class="scroll"><table id="impTable"></table></div></div>
+    </div>
+    <div class="grid2">
+      <div style="display:grid;gap:10px"><h3>Location error (feet, lower is better)</h3><div class="scroll"><table id="locTable"></table></div></div>
+      <div style="display:grid;gap:10px"><h3>Training pitchers</h3><div class="scroll"><table id="trainTable"></table></div></div>
+    </div>
+  </section>
+
+  <section class="card" aria-label="Trees">
+    <h2>5. Why the scouting tool's numbers differ a little</h2>
+    <p>The scouting tool averages this regression with two tree models, a random forest and gradient boosting. Trees use hundreds of yes/no questions, so they can't be written as one list of points.</p>
+    <div class="scroll"><table id="allTable"></table></div>
+  </section>
+</div>
+
+<script>
+const CLS = ["FB", "BRK", "OFF"];
+const CLS_NAME = { FB: "Fastball", BRK: "Breaking ball", OFF: "Changeup" };
+const MODEL_SHORT = { "Multinomial logistic": "Logistic regression" };
+const RES = { none: "None", ball: "Ball", called: "Called strike", whiff: "Swing and miss", foul: "Foul" };
+const S = { pitcher: "", count: "1-2", stand: "R", outs: "1", r: ["0", "0", "0"], prevc: "BRK", prevr: "whiff", tto: "2", tau: 0.1, expert: "", pclass: "FB", vary: "count" };
+let B = null, R = null;
+const el = id => document.getElementById(id);
+const pct = v => (v * 100).toFixed(0) + "%";
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const sgn = (v, d) => { const t = Math.abs(v).toFixed(d); return Number(t) === 0 ? t : (v < 0 ? "−" : "+") + t; };
+
+function seg(id, opts, key) {
+  el(id).innerHTML = "";
+  opts.forEach(([v, t]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t;
+    b.setAttribute("aria-pressed", String(S[key] === v)); b.onclick = () => { S[key] = v; render(); }; el(id).appendChild(b); });
+}
+function fill(id, opts, key) {
+  el(id).innerHTML = opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("");
+  el(id).value = S[key]; el(id).onchange = e => { S[key] = e.target.value; render(); };
+}
+// the last pitch has to be possible in this count (same rules as the scouting tool)
+const okRes = s => { const [b, k] = s.count.split("-").map(Number); return ["ball", "called", "whiff", "foul"].filter(r => (r === "ball" ? b > 0 : k > 0)); };
+function valid(s) {
+  if (s.count === "0-0") { s.prevc = s.prevr = "none"; return s; }
+  if (s.prevc === "none") s.prevc = "FB";
+  if (!okRes(s).includes(s.prevr)) s.prevr = okRes(s)[0];
+  return s;
+}
+// [input name, what it is set to, term key, level]
+const inputs = (s, expert) => [
+  ["MLB pitcher", expert, "pitcher", expert], ["Count", s.count, "count", s.count],
+  ["Last pitch", s.prevc === "none" ? "None yet" : CLS_NAME[s.prevc], "prev_class", s.prevc],
+  ["Its result", s.prevr === "none" ? "None yet" : RES[s.prevr], "prev_result", s.prevr],
+  ["Batter", s.stand === "R" ? "Right-handed" : "Left-handed", "stand", s.stand], ["Outs", s.outs, "outs", s.outs],
+  ...["1st", "2nd", "3rd"].map((b, i) => ["Runner on " + b, s.r[i] === "1" ? "Yes" : "No", "r" + (i + 1), s.r[i]]),
+  ["Time through order*", s.tto, "tto", s.tto]];
+const total = (m, rows) => m.start.map((v, j) => rows.reduce((a, r) => a + m.terms[r[2]][r[3]][j], v));
+const softmax = z => { const m = Math.max(...z), e = z.map(v => Math.exp(v - m)), t = e.reduce((a, b) => a + b, 0); return e.map(v => v / t); };
+const chances = (s, expert) => softmax(total(R.pitch, inputs(s, expert)));
+const experts = () => Object.keys(R.expert_mix);
+// average, over MLB pitchers who throw the pitch, of (chance here / his usual share)
+function lean(s) {
+  return CLS.map((c, j) => { const ok = experts().filter(x => R.expert_mix[x][c] >= R.min_share);
+    return ok.reduce((a, x) => a + chances(s, x)[j] / R.expert_mix[x][c], 0) / Math.max(ok.length, 1); });
+}
+function fit(q) {
+  const mix = B.pitchers[S.pitcher].class_mix;
+  const v = CLS.map((c, j) => (mix[c] > 0 ? mix[c] * Math.pow(Math.max(q[j], 1e-6), S.tau) : 0)), t = v.reduce((a, b) => a + b, 0);
+  return v.map(x => x / t);
+}
+const key = s => [s.count, s.prevc, s.prevr, s.outs, s.r.join(""), s.stand, s.tto].join("|");
+const head = `<th class="r">Fastball</th><th class="r">Breaking</th><th class="r">Changeup</th>`;
+const cells = (v, f) => v.map(x => `<td class="r num">${f(x)}</td>`).join("");
+
+function renderControls() {
+  fill("pit", Object.keys(B.pitchers).map(n => [n, n]), "pitcher");
+  fill("count", Object.keys(R.pitch.terms.count).map(c => [c, c]), "count");
+  seg("stand", [["L", "Left"], ["R", "Right"]], "stand"); seg("outs", ["0", "1", "2"].map(o => [o, o]), "outs"); seg("tto", [["1", "1st"], ["2", "2nd"], ["3", "3rd"]], "tto");
+  el("runners").innerHTML = ["1st", "2nd", "3rd"].map((b, i) => `<label class="chk"><input type="checkbox" data-i="${i}" ${S.r[i] === "1" ? "checked" : ""}>${b}</label>`).join("");
+  el("runners").querySelectorAll("input").forEach(c => (c.onchange = () => { S.r[c.dataset.i] = c.checked ? "1" : "0"; render(); }));
+  const open = S.count === "0-0";
+  fill("prevc", open ? [["none", "None yet"]] : CLS.map(c => [c, CLS_NAME[c]]), "prevc");
+  fill("prevr", open ? [["none", "None yet"]] : okRes(S).map(r => [r, RES[r]]), "prevr");
+  el("prevc").disabled = el("prevr").disabled = open;
+  el("trust").value = S.tau; el("trustVal").textContent = S.tau.toFixed(2);
+  seg("expert", experts().map(x => [x, x]), "expert"); seg("pclass", CLS.map(c => [c, CLS_NAME[c]]), "pclass");
+  fill("vary", [["count", "the count"], ["prev_class", "the last pitch"], ["prev_result", "its result"], ["stand", "the batter"], ["outs", "the outs"], ["tto", "time through order"]], "vary");
+}
+function renderPitch() {
+  const rows = inputs(S, S.expert), z = total(R.pitch, rows), p = softmax(z);
+  el("ptTable").innerHTML = `<tr><th>Input</th><th>Set to</th>${head}</tr><tr><td>Starting points</td><td></td>${cells(R.pitch.start, v => sgn(v, 2))}</tr>` +
+    rows.map(r => `<tr><td>${r[0]}</td><td>${esc(r[1])}</td>${cells(R.pitch.terms[r[2]][r[3]], v => sgn(v, 2))}</tr>`).join("") +
+    `<tr class="total"><td colspan="2">Total points</td>${cells(z, v => sgn(v, 2))}</tr><tr class="total"><td colspan="2">Chance, for ${esc(S.expert)}</td>${cells(p, pct)}</tr>` +
+    `<tr><td colspan="5" class="small">*Also covers pitch count and inning, which rise with it.</td></tr>`;
+  const q = lean(S), f = fit(q), mix = B.pitchers[S.pitcher].class_mix;
+  el("fitTable").innerHTML = `<tr><th></th>${head}</tr>` + experts().map(x => `<tr><td>${esc(x)}: chance here</td>${cells(chances(S, x), pct)}</tr><tr><td>${esc(x)}: usual share</td>${cells(CLS.map(c => R.expert_mix[x][c]), pct)}</tr>`).join("") +
+    `<tr class="total"><td>Lean (average of chance ÷ usual)</td>${cells(q, v => "×" + v.toFixed(2))}</tr><tr><td>${esc(S.pitcher)}'s usual mix</td>${cells(CLS.map(c => mix[c]), pct)}</tr><tr class="total"><td>Result at trust ${S.tau.toFixed(2)}</td>${cells(f, pct)}</tr>`;
+  const out = CLS.flatMap(c => experts().filter(x => R.expert_mix[x][c] < R.min_share).map(x => `${x} throws the ${CLS_NAME[c].toLowerCase()} too rarely (under ${pct(R.min_share)}), so he is left out of that average.`));
+  el("leanNote").textContent = out.join(" "); el("leanNote").hidden = !out.length;
+  const k = f.indexOf(Math.max(...f));
+  el("answer").textContent = `Regression's call: ${CLS_NAME[CLS[k]].toLowerCase()}, ${pct(f[k])}. His usual mix alone says ${pct(mix[CLS[k]])}.`;
+  // all three models, from the stored predictions
+  const raw = B.pred[key(S)], ms = B.models.map((m, i) => fit(raw[i].map(v => v / 1000)));
+  el("allTable").innerHTML = `<tr><th>${esc(S.pitcher)}, this situation</th>${head}</tr>` + B.models.map((m, i) => `<tr><td>${MODEL_SHORT[m] || m}</td>${cells(ms[i], pct)}</tr>`).join("") +
+    `<tr class="total"><td>Average (what the scouting tool shows)</td>${cells(CLS.map((_, j) => ms.reduce((a, m) => a + m[j], 0) / ms.length), pct)}</tr>`;
+}
+function renderMix() {
+  const field = { count: "count", prev_class: "prevc", prev_result: "prevr", stand: "stand", outs: "outs", tto: "tto" }[S.vary];
+  const name = v => ({ prev_class: CLS_NAME[v], prev_result: RES[v], stand: v === "L" ? "Left" : "Right", outs: v + " out", tto: ["", "1st", "2nd", "3rd"][v] }[S.vary] || v);
+  let lv = Object.keys(R.pitch.terms[S.vary]);
+  if (S.count === "0-0" && /^prev/.test(S.vary)) lv = ["none"]; else if (/^prev/.test(S.vary)) lv = S.vary === "prev_class" ? CLS : okRes(S);
+  el("mixTitle").textContent = `${S.expert}'s pitches, by ${{ count: "count", prev_class: "last pitch", prev_result: "last result", stand: "batter", outs: "outs", tto: "time through order" }[S.vary]}`;
+  el("mixChart").innerHTML = lv.map(v => {
+    const s = valid({ ...S, r: [...S.r], [field]: v }), p = chances(s, S.expert), t = CLS.map((c, j) => `${CLS_NAME[c]} ${pct(p[j])}`).join(", ");
+    return `<div class="mixrow ${S[field] === v ? "on" : ""}" title="${t}"><span>${v === "none" ? "None yet" : name(v)}${S[field] === v ? " (now)" : ""}</span><div class="stack" role="img" aria-label="${t}">${CLS.map((c, j) => `<i style="flex:${p[j]} 1 0;background:var(--${c.toLowerCase()})">${p[j] >= 0.07 ? `<span>${pct(p[j])}</span>` : ""}</i>`).join("")}</div></div>`; }).join("");
+}
+function renderLoc() {
+  const rows = [["Pitch", CLS_NAME[S.pclass], "pclass", S.pclass], ...inputs(S, S.expert)], z = total(R.location, rows), inch = v => sgn(v * 12, 1);
+  el("locPts").innerHTML = `<tr><th>Input</th><th>Set to</th><th class="r">Side (in)</th><th class="r">Height (in)</th></tr><tr><td>Starting spot</td><td></td>${cells(R.location.start, inch)}</tr>` +
+    rows.map(r => `<tr><td>${r[0]}</td><td>${esc(r[1])}</td>${cells(R.location.terms[r[2]][r[3]], inch)}</tr>`).join("") + `<tr class="total"><td colspan="2">Expected spot</td>${cells(z, inch)}</tr>`;
+  const X = x => 150 + x * 62, Y = y => 270 - y * 62;
+  el("zone").innerHTML = `<rect x="${X(-.83)}" y="${Y(3.42)}" width="${1.66 * 62}" height="${1.83 * 62}" fill="none" stroke="var(--ink-3)" stroke-width="2"/><path d="M${X(-.71)} 270H${X(.71)}l-12 8L150 286l${-.71 * 62 + 12} -8z" fill="var(--line)"/><circle cx="${X(z[0])}" cy="${Y(z[1])}" r="9" fill="var(--${S.pclass.toLowerCase()})" stroke="var(--surface)" stroke-width="2"/>`;
+  const side = Math.abs(z[0] * 12) < 0.5 ? "the middle of the plate" : `${Math.abs(z[0] * 12).toFixed(1)} inches ${z[0] < 0 ? "left" : "right"} of the middle`;
+  el("zoneCap").textContent = `Catcher's view. ${CLS_NAME[S.pclass]}: ${side}, ${(z[1] * 12).toFixed(0)} inches off the ground. Based on ${S.expert}.`;
+}
+// ----- scorecard -----
+function renderScorecard() {
+  const M = B.metrics.pitch_type;
+  const evs = [...new Set(M.map(r => r.eval))];
+  const order = ["cv-by-game", "future seasons, mix-adjusted"].concat(evs.filter(e => e.startsWith("transfer")));
+  const label = e => e === "cv-by-game" ? "Across games" : e.startsWith("future") ? "Future seasons" : e.replace("transfer: ", "").replace(" -> ", " → ");
+  const names = ["Multinomial logistic", "Random forest", "Gradient boosting", "Ensemble (average)"];
+  const rowsN = [["Baseline: pitcher's overall mix", "Baseline: known overall mix"], ["Baseline: mix by count", "Baseline: by-count mix"]]
+    .concat(names.map(n => [MODEL_SHORT[n] || n, n]));
+  const get = (m, e) => M.find(r => r.model === m && r.eval === e);
+  const best = {}; order.forEach(e => (best[e] = Math.min(...rowsN.map(([, m]) => get(m, e)).filter(Boolean).map(r => r.log_loss))));
+  let h = `<tr><th>Pitch-class model</th>${order.map(e => `<th class="r">${label(e)}<br>log loss</th><th class="r">acc.</th>`).join("")}</tr>`;
+  h += `<tr><td class="note">Trained on</td>${order.map(e => `<td class="note r" colspan="2">${e.startsWith("transfer") ? "the other pitcher" : "same pitcher"}</td>`).join("")}</tr>`;
+  h += rowsN.map(([lab, m]) => `<tr><td>${lab}</td>${order.map(e => { const r = get(m, e); return r ? `<td class="r num ${r.log_loss === best[e] ? "best" : ""}">${r.log_loss.toFixed(3)}</td><td class="r num">${pct(r.accuracy)}</td>` : "<td></td><td></td>"; }).join("")}</tr>`).join("");
+  el("clfTable").innerHTML = h;
+
+  const TC = B.metrics.tau_curve || [];
+  const dirs = [...new Set(TC.map(r => r.direction))], taus = [...new Set(TC.map(r => r.tau))];
+  const avg = t => TC.filter(r => r.tau === t).reduce((a, r) => a + r.log_loss, 0) / dirs.length;
+  const bestT = taus.reduce((a, t) => (avg(t) < avg(a) ? t : a), taus[0]);
+  el("tauTable").innerHTML = `<tr><th>Trust</th>${dirs.map(d => `<th class="r">${label(d)}</th>`).join("")}<th class="r">Average</th></tr>` +
+    taus.map(t => `<tr><td class="num">${t.toFixed(2)}${t === 0 ? " (mix only)" : t === 1 ? " (full model)" : ""}</td>${dirs.map(d => `<td class="r num">${TC.find(r => r.tau === t && r.direction === d).log_loss.toFixed(3)}</td>`).join("")}<td class="r num ${t === bestT ? "best" : ""}">${avg(t).toFixed(3)}</td></tr>`).join("");
+
+  const L = B.metrics.location;
+  const lnames = ["Baseline: mean by pitch class", "Linear regression", "Random forest", "Gradient boosting", "Ensemble (average)"];
+  const lev = [...new Set(L.map(r => r.eval))];
+  const tr = lev.filter(e => e.startsWith("transfer"));
+  const lval = (m, t, es) => es.map(e => L.find(r => r.model === m && r.target === t && r.eval === e)).filter(Boolean).reduce((a, r, _, arr) => a + r.rmse / arr.length, 0);
+  el("locTable").innerHTML = `<tr><th>Model</th><th class="r">Side,<br>across games</th><th class="r">Height,<br>across games</th><th class="r">Side,<br>transfer</th><th class="r">Height,<br>transfer</th></tr>` +
+    lnames.map(n => `<tr><td>${n}</td>${[["plate_x", ["cv-by-game"]], ["plate_z", ["cv-by-game"]], ["plate_x", tr], ["plate_z", tr]].map(([t, es]) => `<td class="r num">${lval(n, t, es).toFixed(3)}</td>`).join("")}</tr>`).join("");
+
+  const agg = {};
+  const canon = f => (["count", "prev_class", "prev_result", "stand", "pitcher"].find(c => f.startsWith(c)) || f.replace(/_\d+$/, ""));
+  B.metrics.importance.forEach(r => { const k = canon(r.feature); agg[k] = (agg[k] || 0) + r.importance; });
+  const imp = Object.entries(agg).sort((a, b) => b[1] - a[1]).slice(0, 8), mx = imp[0][1];
+  const lab = { pitcher: "Which MLB pitcher", stand: "Batter side (same/opposite)", count: "Count", strikes: "Strikes", balls: "Balls", pitch_count: "Pitch count",
+    inning: "Inning", score_diff: "Score margin", outs_when_up: "Outs", prev_class: "Previous pitch type", prev_result: "Previous pitch result", tto: "Times through order", r1: "Runner on 1st", r2: "Runner on 2nd", r3: "Runner on 3rd" };
+  el("impTable").innerHTML = `<tr><th>Input</th><th>Share of random-forest importance</th></tr>` +
+    imp.map(([f, v]) => `<tr><td>${lab[f] || f}</td><td><div class="cellbar"><div class="bar"><i style="width:${v / mx * 100}%;background:var(--fb)"></i></div><span class="num">${pct(v)}</span></div></td></tr>`).join("");
+
+  const T = B.training_pitchers || {};
+  el("trainTable").innerHTML = `<tr><th>Pitcher</th><th>Throws</th><th class="r">Pitches</th><th>Mix</th></tr>` +
+    Object.entries(T).map(([n, t]) => `<tr><td>${esc(n)}</td><td>${t.throws}</td><td class="r num">${t.n.toLocaleString()}</td><td><div class="stack" title="${CLS.map(c => CLS_NAME[c] + " " + pct(t.mix[c])).join(", ")}">${CLS.map(c => t.mix[c] > 0.005 ? `<i style="flex:${t.mix[c]};background:var(--${c.toLowerCase()})"></i>` : "").join("")}</div></td></tr>`).join("");
+}
+
+function render() { valid(S); renderControls(); renderPitch(); renderMix(); renderLoc(); }
+el("trust").oninput = e => { S.tau = Number(e.target.value); render(); };
+fetch("model_bundle.json").then(r => r.json()).then(b => {
+  B = b; R = b.regression;
+  if (!R) throw new Error("no regression data");
+  S.pitcher = Object.keys(B.pitchers)[0]; S.expert = experts()[experts().length - 1]; S.tau = B.tau;
+  renderScorecard(); render();
+}).catch(e => { console.error(e); el("err").hidden = false; el("err").textContent = "Model data didn't load. Run python train.py, then reload this page."; });
+</script>
+</body>
+</html>

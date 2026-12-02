@@ -93,7 +93,7 @@ Pitch types for arsenals: `FF` 4-seam, `SI` sinker/2-seam, `FC` cutter, `SL` sli
 
 ## Put it online (Streamlit Community Cloud)
 
-`streamlit_app.py` shows the scouting tool and the video charting page as two tabs, with the model data built in.
+`streamlit_app.py` shows the scouting tool, the video charting page and the regression page as three tabs, with the model data built in.
 
 ```bash
 streamlit run streamlit_app.py          # try it locally at http://localhost:8501
@@ -120,6 +120,12 @@ your browser; nothing is uploaded and no paid service is used.
    into an arsenal with measured velocities, or **Download chart (.csv)** to keep it.
 
 Speed accuracy is about ±1 frame: roughly ±6 mph at 30 fps, ±3 at 60, ±1–2 at 120–240. Location is rough.
+
+## See the regression model
+
+Open **Regression model →** on the web tool (or `http://localhost:8000/model.html`). Pick a situation and it shows the
+points each input adds in both regressions (pitch and location), how the result is fitted to a D-III pitcher, and how
+well every model tested. `train.py` saves these points in `app/model_bundle.json`.
 
 ## Add your own pitchers
 
