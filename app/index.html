@@ -136,12 +136,6 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .flightbar { justify-content: center; gap: 8px; }
 .flightbar .note { min-height: 1.5em; text-align: center; flex-basis: 100%; }
 
-/* hitters + matchup */
-.linkbtn { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
-tr.sel td { background: var(--accent-soft); }
-tr.sel .linkbtn { font-weight: 600; text-decoration: none; }
-.matchup { border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: grid; gap: 12px; }
-.matchup h3 { color: var(--ink); }
 .small { font-size: 12px; color: var(--ink-3); }
 .sec { display: grid; gap: 10px; padding-top: 6px; border-top: 1px solid var(--line); }
 .exportbar { gap: 8px; }
@@ -179,7 +173,7 @@ tr.sel .linkbtn { font-weight: 600; text-decoration: none; }
   .wrap { max-width: none; padding: 0; gap: 10px; }
   .card { break-inside: avoid; padding: 10px; }
   .report, .sec { break-inside: auto; }
-  .matchup, table, tr { break-inside: avoid; }
+  table, tr { break-inside: avoid; }
   .grid2 { grid-template-columns: 1fr 1fr; }
   .scroll { overflow: visible; }
   h1 { font-size: 28px; }
@@ -190,9 +184,9 @@ tr.sel .linkbtn { font-weight: 600; text-decoration: none; }
 <div class="wrap">
   <header style="display:grid;gap:6px">
     <h1>D-III Next-Pitch Scout</h1>
-    <p class="sub">Predicts the next pitch class and location for the 2026 D-III title-game pitchers (Denison vs. Endicott). Three regression models are trained on 51,000 real Statcast pitches from Max Scherzer and Clayton Kershaw, then fitted to each pitcher's arsenal and to his command in the real game.</p>
+    <p class="sub">Predicts the next pitch class and location for D-III pitchers. Three regression models are trained on 51,000 real Statcast pitches from Max Scherzer and Clayton Kershaw, then fitted to each pitcher's arsenal and to his command in real games.</p>
     <div class="row" style="gap:8px">
-      <span class="chip real">Real: title-game play-by-play</span>
+      <span class="chip real">Real: game play-by-play</span>
       <span class="chip reported">Reported arsenal</span>
       <span class="chip assumed">Assumed arsenal</span>
       <span class="chip">Model output</span>
@@ -278,7 +272,7 @@ tr.sel .linkbtn { font-weight: 600; text-decoration: none; }
     <div class="row exportbar no-print">
       <button type="button" class="btn primary" id="expPdf">Save as PDF</button>
       <button type="button" class="btn" id="expHtml">Download report (.html)</button>
-      <span class="note" id="expMsg" role="status">Exports the prediction, heatmap, report and the selected matchup.</span>
+      <span class="note" id="expMsg" role="status">Exports the prediction, heatmap and both report tabs.</span>
     </div>
     <div class="tabs no-print" role="tablist" aria-label="Report sections">
       <button type="button" role="tab" id="tabRep" aria-selected="true" aria-controls="panelRep">Scouting report</button>
@@ -298,26 +292,17 @@ tr.sel .linkbtn { font-weight: 600; text-decoration: none; }
 
     <div class="sec">
       <h3>Predicted pitch mix by count</h3>
-      <p class="note">Model tendencies averaged over outs, runners and previous pitch. Bars: <span class="swatch" style="background:var(--fb)"></span>Fastball <span class="swatch" style="background:var(--brk)"></span>Breaking <span class="swatch" style="background:var(--off)"></span>Offspeed. Ball % is real (title game), where the pitcher threw from that count.</p>
+      <p class="note">Model tendencies averaged over outs, runners and previous pitch. Bars: <span class="swatch" style="background:var(--fb)"></span>Fastball <span class="swatch" style="background:var(--brk)"></span>Breaking <span class="swatch" style="background:var(--off)"></span>Changeup. Ball % is real game data, where the pitcher threw from that count.</p>
       <div class="scroll"><table id="tendTable"></table></div>
     </div>
 
-    <div class="sec">
-      <div class="row" style="justify-content:space-between">
-        <h3 id="hitTitle">Opposing hitters</h3>
-        <div class="ctl no-print"><span>Lineup</span><div class="seg" id="oppTeam"></div></div>
-      </div>
-      <p class="note" id="hitNote"></p>
-      <div class="scroll"><table id="hitTable"></table></div>
-      <div class="matchup" id="matchup"></div>
-    </div>
     </div>
 
     <div id="panelSit" class="panel" role="tabpanel" aria-labelledby="tabSit" hidden>
       <h3 class="print-only">Situational practice</h3>
       <p class="note" id="sitIntro"></p>
       <div class="sitgrid" id="sitCards"></div>
-      <p class="small">Situations, jobs and approach: Little League University, "Situational Hitting 101" (USA Baseball, Darren Fenster), littleleague.org. "Against this pitcher" is this tool's model and real title-game data. Practice rounds are this tool's suggestion; the article doesn't prescribe a drill.</p>
+      <p class="small">Situations, jobs and approach: Little League University, "Situational Hitting 101" (USA Baseball, Darren Fenster), littleleague.org. "Against this pitcher" is this tool's model and real game data. Practice rounds are this tool's suggestion; the article doesn't prescribe a drill.</p>
     </div>
   </section>
 
@@ -338,7 +323,7 @@ tr.sel .linkbtn { font-weight: 600; text-decoration: none; }
       <ul class="note" style="padding-left:18px;display:grid;gap:6px;margin-top:8px">
         <li>Situational patterns learned from one MLB pitcher did not carry over to the other: trained on Scherzer, the models predicted Kershaw worse than his overall mix alone, and vice versa. So the default trust level is low, and a D-III prediction is mostly his pitch mix with a small situational lean. Charting a pitcher's own pitches is what would make the situational part reliable.</li>
 <li>Kershaw is left-handed; his pitches are mirrored into a right-hander's view so same-side and opposite-side matchups line up.</li>
-        <li>The D-III game has no tracked pitch types or locations, so the predictions for these pitchers can't be scored yet. Re-running the pipeline on Trackman, Rapsodo or charted pitches in the same columns would fix that.</li>
+        <li>The D-III game data has no tracked pitch types or locations, so the predictions for these pitchers can't be scored yet. Re-running the pipeline on Trackman, Rapsodo or charted pitches in the same columns would fix that.</li>
         <li>Only Brady Stuart's arsenal is reported publicly. The other pitchers use typical D-III right-hander mixes, and Correia, Bagshaw and Pappalardo are assumed right-handed.</li>
         <li>Previous-pitch class is a model input; for D-III games it has to be charted live, since the box score doesn't record it.</li>
       </ul>
@@ -348,7 +333,7 @@ tr.sel .linkbtn { font-weight: 600; text-decoration: none; }
 
 <script>
 const CLS = ["FB", "BRK", "OFF"];
-const CLS_NAME = { FB: "Fastball", BRK: "Breaking ball", OFF: "Offspeed" };
+const CLS_NAME = { FB: "Fastball", BRK: "Breaking ball", OFF: "Changeup" };
 const PT_NAME = { FF: "4-seam fastball", SI: "Sinker / 2-seam", FC: "Cutter", ST: "Sweeper", SL: "Slider", CU: "Curveball",
   KC: "Knuckle curve", SV: "Slurve", CH: "Changeup", FS: "Splitter" };
 const PT_CLASS = { FF: "FB", SI: "FB", FC: "FB", ST: "BRK", SL: "BRK", CU: "BRK", KC: "BRK", SV: "BRK", CH: "OFF", FS: "OFF" };
@@ -357,7 +342,7 @@ const SZ = { top: 3.42, bot: 1.59, half: 0.83 };
 const S = { pitcher: "Brady Stuart", stand: "R", balls: 1, strikes: 2, outs: 1, r: [0, 0, 0], prevc: "BRK", prevr: "whiff", tto: 2, tau: 0.2 };
 let B = null;
 let CUSTOM = {};          // id -> stored document
-let D3_STRIKE = 0.64;     // title-game average, recomputed on load
+let D3_STRIKE = 0.64;     // average of the D-III pitchers' real strike rates, recomputed on load
 
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const pct = v => (v * 100).toFixed(0) + "%";
@@ -565,9 +550,9 @@ function editPitcher(p) {
 function renderControls() {
   const sel = el("pitcher");
   const groups = {};
-  Object.entries(B.pitchers).forEach(([k, p]) => (groups[p.custom ? "Your pitchers" : p.team] = groups[p.custom ? "Your pitchers" : p.team] || []).push([k, p]));
+  Object.entries(B.pitchers).forEach(([k, p]) => (groups[p.custom ? "Your pitchers" : "D-III pitchers"] = groups[p.custom ? "Your pitchers" : "D-III pitchers"] || []).push([k, p]));
   sel.innerHTML = "";
-  ["Your pitchers", "Endicott", "Denison"].filter(g => groups[g]).forEach(g => {
+  ["Your pitchers", "D-III pitchers"].filter(g => groups[g]).forEach(g => {
     const og = document.createElement("optgroup"); og.label = g;
     groups[g].forEach(([k, p]) => { const o = document.createElement("option"); o.value = k;
       o.textContent = p.custom ? `${p.name}${p.team !== "Your pitchers" ? ", " + p.team : ""} (${p.throws}HP)` : `${p.name} (${p.real.pitches} pitches)`; og.appendChild(o); });
@@ -580,7 +565,7 @@ function renderControls() {
   sseg("strikes", [0, 1, 2].map(v => [v, String(v)]), "strikes");
   sseg("outs", [0, 1, 2].map(v => [v, String(v)]), "outs");
   const opening = S.balls === 0 && S.strikes === 0;
-  sseg("prevc", [["FB", "Fastball"], ["BRK", "Breaking"], ["OFF", "Offspeed"]], "prevc", () => opening);
+  sseg("prevc", [["FB", "Fastball"], ["BRK", "Breaking"], ["OFF", "Changeup"]], "prevc", () => opening);
   sseg("prevr", [["ball", "Ball"], ["called", "Called K"], ["whiff", "Whiff"], ["foul", "Foul"]], "prevr",
       v => opening || (v === "ball" ? S.balls === 0 : S.strikes === 0));
   sseg("tto", [[1, "1st"], [2, "2nd"], [3, "3rd+"]], "tto");
@@ -736,7 +721,7 @@ function tendencies(pitcher) {
 let confirmDel = false;
 function renderReport() {
   const p = B.pitchers[S.pitcher], R = p.real, T = tendencies(S.pitcher);
-  el("repTitle").textContent = `Scouting report: ${p.name}${p.custom && p.team === "Your pitchers" ? "" : ", " + p.team}`;
+  el("repTitle").textContent = `Scouting report: ${p.name}${p.custom && p.team !== "Your pitchers" ? ", " + p.team : ""}`;
   const src = el("repSource");
   const kind = p.custom ? "entered" : /Reported/.test(p.arsenal_source) ? "reported" : "assumed";
   src.className = "chip " + (kind === "reported" ? "reported" : kind === "assumed" ? "assumed" : "real");
@@ -755,7 +740,7 @@ function renderReport() {
   const slow = velos.reduce((a, b) => (b[1] < a[1] ? b : a), velos[0]);
   if (R) {
     el("repStats").innerHTML =
-      stat(R.pitches, "pitches (title game)") + stat(R.batters, "batters faced") +
+      stat(R.pitches, "real game pitches") + stat(R.batters, "batters faced") +
       stat(pct(R.strike_pct), "strike rate") +
       stat(R.first_pitch_strike == null ? "–" : pct(R.first_pitch_strike), "first-pitch strikes") +
       stat(R.whiffs, "swinging strikes") + stat(`${R.k} / ${R.bb + R.hbp}`, "K / BB+HBP") + stat(R.hits, "hits allowed");
@@ -782,7 +767,7 @@ function renderReport() {
   if (isFinite(fbVelo) && slow && slow[1] < fbVelo) notes.push(`Speed gap: ${fbVelo} mph fastball vs ${slow[1]} mph ${PT_NAME[slow[0]].toLowerCase()}, a ${(fbVelo - slow[1]).toFixed(1)} mph difference. ${fbVelo - slow[1] >= 12 ? "Big separation; stay back and look for one zone." : "Modest separation; timing the fastball covers most of what he throws."}`);
   const ball = R ? R.ball_pct : 1 - p.strike_used;
   const rel = ball - REF_BALL();
-  notes.push(`Command: ${pct(ball)} balls${R ? " in the title game" : p.strike_entered ? " (from the strike rate you entered)" : " (D-III default)"} vs ${pct(REF_BALL())} for the MLB training pitchers, so the location spread is ${p.command_k > 1.02 ? "widened" : p.command_k < 0.98 ? "tightened" : "kept"} (×${p.command_k.toFixed(2)}). ${rel > 0.05 ? "Make him throw strikes before expanding." : rel < -0.02 ? "He lives in the zone; be ready to swing early." : "Close to average strike-throwing."}`);
+  notes.push(`Command: ${pct(ball)} balls${R ? " in real games" : p.strike_entered ? " (from the strike rate you entered)" : " (D-III default)"} vs ${pct(REF_BALL())} for the MLB training pitchers, so the location spread is ${p.command_k > 1.02 ? "widened" : p.command_k < 0.98 ? "tightened" : "kept"} (×${p.command_k.toFixed(2)}). ${rel > 0.05 ? "Make him throw strikes before expanding." : rel < -0.02 ? "He lives in the zone; be ready to swing early." : "Close to average strike-throwing."}`);
   if (R && R.pitches < 15) notes.push(`Only ${R.pitches} pitches of real data, so treat the command read as very rough.`);
   if (p.class_mix.OFF === 0) notes.push("No changeup or splitter in his arsenal: everything soft is the breaking ball.");
   if (p.class_mix.BRK === 0) notes.push("No breaking ball in his arsenal: the soft pitch is always the changeup/splitter.");
@@ -802,144 +787,39 @@ function renderReport() {
     }).join("");
 }
 
-// ----- real count tendencies: pitcher, opposing hitters, matchup (bundle.game from scouting_stats.py) -----
-const TEAM_FULL = { DEN: "Denison", END: "Endicott" };
+// ----- real count tendencies for the pitcher (bundle.game from scouting_stats.py) -----
 const GROUP_ORDER = ["first", "hitter", "even", "pitcher", "full", "two"];
-const GROUP_COUNTS = { first: ["0-0"], hitter: ["1-0", "2-0", "3-0", "2-1", "3-1"], even: ["1-1", "2-2"],
-  pitcher: ["0-1", "0-2", "1-2"], full: ["3-2"], two: ["0-2", "1-2", "2-2", "3-2"] };
 const fmt = r => (r == null ? "–" : pct(r));
-const teamName = c => TEAM_FULL[c] || c;
-const teamCode = name => Object.keys(TEAM_FULL).find(k => TEAM_FULL[k] === name);
-const art = c => (c === "OFF" ? "an" : "a");
+const art = () => "a";
 const lcName = c => CLS_NAME[c].toLowerCase();
 const argmax = v => v.indexOf(Math.max(...v));
 const statBox = (v, l) => `<div class="stat"><b class="num">${esc(v)}</b><span>${l}</span></div>`;
 const stackBar = v => `<div class="stack" title="${CLS.map((c, j) => CLS_NAME[c] + " " + pct(v[j])).join(", ")}">${v.map((x, j) => x > 0.005 ? `<i style="flex:${x};background:var(--${CLS[j].toLowerCase()})"></i>` : "").join("")}</div>`;
 const topLabel = v => { const j = argmax(v); return `<span class="num">${CLS_NAME[CLS[j]].split(" ")[0]} ${pct(v[j])}</span>`; };
-let oppFor = null;
-
-function lineupOf(team) {
-  const H = B.game.hitters;
-  return Object.keys(H).filter(n => H[n].team === team).sort((a, b) => H[a].first_ab - H[b].first_ab);
-}
-function groupMix(T, g, side) {
-  const cs = GROUP_COUNTS[g];
-  return CLS.map((_, j) => cs.reduce((a, c) => a + T[c + "|" + side][j], 0) / cs.length);
-}
 function spot(x, z, side) {
   const away = side === "R" ? x > 0 : x < 0;
   const horiz = Math.abs(x) < 0.35 ? "over the middle" : away ? "away" : "inside";
   const vert = z < 2.1 ? "low" : z > 3.0 ? "up" : "middle-height";
   return horiz === "over the middle" ? `${vert}, over the middle` : `${vert} and ${horiz}`;
 }
-function syncOpp() {
-  const G = B.game, p = B.pitchers[S.pitcher];
-  if (oppFor === S.pitcher && G.teams[S.opp] && G.hitters[S.hitter]) return;
-  oppFor = S.pitcher;
-  const own = teamCode(p.team);
-  if (own) S.opp = Object.keys(G.teams).find(t => t !== own);
-  else if (!G.teams[S.opp]) S.opp = Object.keys(G.teams)[0];
-  S.hitter = lineupOf(S.opp)[0];
-}
-function pickHitter(name) {
-  S.hitter = name;
-  const b = B.game.hitters[name].bats;
-  if ((b === "R" || b === "L") && b !== S.stand) { S.stand = b; render(); } else render(true);
-}
-el("hitTable").addEventListener("click", e => { const b = e.target.closest("[data-h]"); if (b) pickHitter(b.dataset.h); });
 
 function renderGame() {
-  const G = B.game;
-  if (!G) {
-    el("pcNote").textContent = "No real count data in this model bundle. Run `python scouting_stats.py`, then reload.";
-    ["pcStats", "pcTable", "hitTable", "matchup"].forEach(i => (el(i).innerHTML = "")); el("hitNote").textContent = "";
+  const G = B.game, p = B.pitchers[S.pitcher], PC = G && !p.custom ? G.pitchers[p.name] : null;
+  if (!PC) {
+    el("pcNote").textContent = p.custom ? "No real game data for pitchers you add, so this section is empty. The model's count-by-count mix below still applies."
+      : "No real count data in this model bundle. Run `python scouting_stats.py`, then reload.";
+    el("pcStats").innerHTML = ""; el("pcTable").innerHTML = "";
     return;
   }
-  syncOpp();
-  const p = B.pitchers[S.pitcher], PC = p.custom ? null : G.pitchers[p.name], labels = G.group_labels;
-
-  // pitcher, real
-  if (PC) {
-    const k2 = Math.round((PC.putaway || 0) * PC.reached_two);
-    el("pcNote").textContent = `Real, from the title game (${PC.pitches} pitches). Count groups are read from the hitter's side. Whiff % is per swing; strike % counts every pitch that wasn't a ball.`;
-    el("pcStats").innerHTML = statBox(fmt(PC.ahead_share), "pitches thrown ahead in the count") +
-      statBox(fmt(PC.behind_share), "pitches thrown behind") + statBox(`${k2} of ${PC.reached_two}`, "two-strike hitters struck out") +
-      statBox(fmt(PC.three_ball_pa), "batters who reached 3 balls") + statBox(PC.pitches_per_pa.toFixed(1), "pitches per batter") +
-      statBox(fmt(PC.whiff_against), "whiffs per swing against him");
-    el("pcTable").innerHTML = `<tr><th>Situation</th><th class="r">Pitches</th><th class="r">Strike %</th><th class="r">Called strike</th><th class="r">Swing rate</th><th class="r">Whiff %</th><th class="r">In play</th></tr>` +
-      GROUP_ORDER.map(k => { const g = PC.groups[k];
-        return `<tr><td>${esc(labels[k])}</td><td class="r num">${g.n}</td><td class="r num">${fmt(g.strike)}</td><td class="r num">${fmt(g.called)}</td><td class="r num">${fmt(g.swing)}</td><td class="r num">${fmt(g.whiff)}</td><td class="r num">${fmt(g.inplay)}</td></tr>`; }).join("");
-  } else {
-    el("pcNote").textContent = "No real game data for pitchers you add, so this section is empty. The model's count-by-count mix below still applies.";
-    el("pcStats").innerHTML = ""; el("pcTable").innerHTML = "";
-  }
-
-  // opposing hitters, real
-  seg("oppTeam", Object.keys(G.teams).map(t => [t, teamName(t)]), () => S.opp, v => { S.opp = v; S.hitter = lineupOf(v)[0]; render(true); });
-  const TT = G.teams[S.opp], names = lineupOf(S.opp);
-  const unknown = names.some(n => !G.hitters[n].bats);
-  el("hitTitle").textContent = `Opposing hitters: ${teamName(S.opp)}`;
-  el("hitNote").textContent = `Real, from the title game: every pitch each hitter saw, from any pitcher. As a team: ${fmt(TT.swing)} swing rate, ${fmt(TT.whiff)} whiffs per swing, swung at ${fmt(TT.first_swing)} of first pitches. Pick a hitter for a matchup plan.` +
-    (unknown ? " The play-by-play doesn't record batting side for these hitters (shown as ?)." : "");
-  el("hitTable").innerHTML = `<tr><th title="Order of first plate appearance">#</th><th>Hitter</th><th>Bats</th><th class="r">PA</th><th class="r">Pitches / PA</th><th class="r">Swing</th><th class="r">1st-pitch swing</th><th class="r">Whiff</th><th class="r">2-strike whiff</th><th class="r">K</th><th class="r">BB+HBP</th><th class="r">H</th></tr>` +
-    names.map((n, i) => { const h = G.hitters[n], sel = n === S.hitter;
-      return `<tr class="${sel ? "sel" : ""}"><td class="num">${i + 1}</td><td><button type="button" class="linkbtn" data-h="${esc(n)}" aria-pressed="${sel}">${esc(n)}</button></td><td>${h.bats || "?"}</td><td class="r num">${h.pa}</td><td class="r num">${h.pitches_per_pa.toFixed(1)}</td><td class="r num">${fmt(h.swing)}</td><td class="r num">${fmt(h.first_swing)}</td><td class="r num">${fmt(h.whiff)}</td><td class="r num">${fmt(h.groups.two.whiff)}</td><td class="r num">${h.k}</td><td class="r num">${h.bb + h.hbp}</td><td class="r num">${h.hits}</td></tr>`; }).join("");
-
-  renderMatchup(G, p, PC);
-}
-
-function renderMatchup(G, p, PC) {
-  const name = S.hitter, H = G.hitters[name];
-  if (!H) { el("matchup").innerHTML = ""; return; }
-  const known = H.bats === "R" || H.bats === "L", side = known ? H.bats : S.stand;
-  const T = tendencies(S.pitcher), R = p.real, team = G.teams[H.team];
-  const mix = g => groupMix(T, g, side);
-  const last = name.split(" ").slice(-1)[0], pl = p.name.split(" ").slice(-1)[0];
-  const plan = [];
-
-  const v0 = mix("first"), c0 = CLS[argmax(v0)], fps = R ? R.first_pitch_strike : null;
-  const swung = Math.round((H.first_swing || 0) * H.first_n);
-  let s = `<b>First pitch.</b> The model expects ${art(c0)} ${lcName(c0)} (${pct(v0[argmax(v0)])})` +
-    (fps != null ? `, and ${esc(pl)} threw strike one to ${pct(fps)} of hitters in the title game` : "") +
-    `. ${esc(last)} swung at ${swung} of ${H.first_n} first pitches.`;
-  if (fps != null && fps >= 0.65 && (H.first_swing || 0) <= 0.34) s += " He has been taking strike one, and this pitcher throws it: be ready to swing at a first-pitch strike.";
-  else if (fps != null && fps < 0.55) s += " Strike one isn't automatic from this pitcher, so it's fine to take until he shows one.";
-  else if ((H.first_swing || 0) >= 0.5) s += ` He's aggressive early; the first pitch is most likely ${art(c0)} ${lcName(c0)}.`;
-  plan.push(s);
-
-  const fbh = mix("hitter")[0], gH = H.groups.hitter;
-  s = `<b>Hitter's counts.</b> The model has ${esc(pl)} throwing the fastball ${pct(fbh)} of the time when behind (${pct(p.class_mix.FB)} overall). ` +
-    (gH.n ? `${esc(last)} swung at ${fmt(gH.swing)} of pitches when ahead (${gH.n} pitches).` : `${esc(last)} never got ahead in the count.`) +
-    (fbh - p.class_mix.FB > 0.05 ? " Sit fastball when ahead." : " He doesn't lean on the fastball when behind; hunt a zone, not a pitch type.");
-  plan.push(s);
-
-  const v2 = mix("two"), c2 = CLS[argmax(v2)], g2 = H.groups.two;
-  const P2 = predict({ ...S, balls: 0, strikes: 2, prevc: "FB", prevr: "called", r: [0, 0, 0], stand: side }, S.pitcher);
-  const where = P2 ? spot(P2.loc[c2][0], P2.loc[c2][1], side) : "";
-  s = `<b>Two strikes.</b> Expect ${art(c2)} ${lcName(c2)} (${pct(v2[argmax(v2)])})${where ? `, aimed ${where}` : ""}.` +
-    (PC ? ` ${esc(pl)} struck out ${Math.round((PC.putaway || 0) * PC.reached_two)} of ${PC.reached_two} hitters who reached two strikes.` : "") +
-    ` ${esc(last)} missed on ${fmt(g2.whiff)} of his two-strike swings and struck out ${H.k} time${H.k === 1 ? "" : "s"} in ${H.pa} PA.` +
-    ((g2.whiff || 0) >= 0.25 ? ` Shorten up and spoil the ${lcName(c2)}${where ? " " + where : ""}.` : " He has made contact with two strikes; keep that approach.");
-  plan.push(s);
-
-  if (H.whiff != null && team.whiff != null)
-    plan.push(`<b>Overall.</b> ${esc(last)} swung at ${pct(H.swing)} of pitches and missed ${pct(H.whiff)} of swings, against ${pct(team.swing)} and ${pct(team.whiff)} for ${teamName(H.team)} as a team.`);
-  plan.push(`<b>Sample size.</b> ${H.pitches} pitches in one game, from several pitchers. Treat these as hints; each added game firms them up.`);
-
-  const head = `<tr><th>Situation</th><th class="r">${esc(last)} swing</th><th class="r">${esc(last)} whiff</th><th>Model: ${esc(pl)} vs ${side}HB</th><th></th></tr>`;
-  const rows = GROUP_ORDER.map(k => { const g = H.groups[k], m = mix(k);
-    return `<tr><td>${esc(G.group_labels[k])}</td><td class="r num">${fmt(g.swing)} <span class="small">(${g.n})</span></td><td class="r num">${fmt(g.whiff)}</td><td>${stackBar(m)}</td><td>${topLabel(m)}</td></tr>`; }).join("");
-
-  el("matchup").innerHTML = `
-    <div class="row" style="justify-content:space-between;gap:8px">
-      <h3>Matchup: ${esc(name)} vs ${esc(p.name)}</h3>
-      <div class="row" style="gap:6px"><span class="chip real">Bats ${H.bats || "?"}</span><span class="chip">${H.hits} H in ${H.pa} PA · ${H.bb + H.hbp} BB/HBP · ${H.k} K</span></div>
-    </div>
-    ${known ? "" : `<p class="note">His batting side isn't in the play-by-play, so the plan uses the Batter setting above (${S.stand === "R" ? "right" : "left"}-handed).</p>`}
-    <ul>${plan.map(x => `<li>${x}</li>`).join("")}</ul>
-    <div class="scroll"><table>${head}${rows}</table></div>
-    <p class="note">Swing and whiff columns are real (number of pitches in brackets); the bar is the model's pitch mix for ${esc(pl)} in those counts.</p>
-    <div><span class="small">TITLE-GAME AT-BATS</span><ul class="note" style="margin-top:4px">${H.lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>`;
+  const labels = G.group_labels, k2 = Math.round((PC.putaway || 0) * PC.reached_two);
+  el("pcNote").textContent = `Real, from his ${PC.pitches} charted game pitches. Count groups are read from the hitter's side. Whiff % is per swing; strike % counts every pitch that wasn't a ball.`;
+  el("pcStats").innerHTML = statBox(fmt(PC.ahead_share), "pitches thrown ahead in the count") +
+    statBox(fmt(PC.behind_share), "pitches thrown behind") + statBox(`${k2} of ${PC.reached_two}`, "two-strike hitters struck out") +
+    statBox(fmt(PC.three_ball_pa), "batters who reached 3 balls") + statBox(PC.pitches_per_pa.toFixed(1), "pitches per batter") +
+    statBox(fmt(PC.whiff_against), "whiffs per swing against him");
+  el("pcTable").innerHTML = `<tr><th>Situation</th><th class="r">Pitches</th><th class="r">Strike %</th><th class="r">Called strike</th><th class="r">Swing rate</th><th class="r">Whiff %</th><th class="r">In play</th></tr>` +
+    GROUP_ORDER.map(k => { const g = PC.groups[k];
+      return `<tr><td>${esc(labels[k])}</td><td class="r num">${g.n}</td><td class="r num">${fmt(g.strike)}</td><td class="r num">${fmt(g.called)}</td><td class="r num">${fmt(g.swing)}</td><td class="r num">${fmt(g.whiff)}</td><td class="r num">${fmt(g.inplay)}</td></tr>`; }).join("");
 }
 
 function situationText() {
@@ -1049,7 +929,7 @@ function renderSituations() {
       const up = regionProb(f, -SZ.half, SZ.half, SZ.top - (SZ.top - SZ.bot) / 3, SZ.top);
       ins.push(`Only ${pct(up)} of his pitches here are in the upper third of the zone. His fastball aim is ${fbAim[1].toFixed(1)} ft high, so ${fbAim[1] >= 2.8 ? "the fastball up is the pitch to hunt" : "be patient: the pitch up may only come once per at-bat"}.`);
     }
-    const mixTxt = CLS.map((k, j) => mix[j] >= 0.005 ? `${pct(mix[j])} ${k === "FB" ? "fastballs" : k === "BRK" ? "breaking balls" : "changeups/offspeed"}` : null).filter(Boolean).join(" / ");
+    const mixTxt = CLS.map((k, j) => mix[j] >= 0.005 ? `${pct(mix[j])} ${k === "FB" ? "fastballs" : k === "BRK" ? "breaking balls" : "changeups"}` : null).filter(Boolean).join(" / ");
     return `<article class="sitcard">
       <div><h3>${esc(sit.title)}</h3><span class="small">${esc(sit.state)}</span></div>
       <p class="job"><b>The job.</b> ${esc(sit.job)} <span class="note">${esc(sit.why)}</span></p>
@@ -1083,7 +963,6 @@ el("expHtml").onclick = () => {
   const p = B.pitchers[S.pitcher];
   const clean = id => {
     const n = el(id).cloneNode(true);
-    n.querySelectorAll("button.linkbtn").forEach(b => b.replaceWith(document.createTextNode(b.textContent)));
     n.querySelectorAll("[hidden]").forEach(e => e.removeAttribute("hidden"));   // export both report tabs
     n.querySelectorAll(".no-print, button, select, input, .tip").forEach(e => e.remove());
     n.removeAttribute("id"); n.querySelectorAll("[id]").forEach(e => e.removeAttribute("id"));
@@ -1105,7 +984,7 @@ el("expHtml").onclick = () => {
 .print-only { display: block !important; }</style></head>
 <body><div class="wrap">
 <header style="display:grid;gap:6px"><h1>${esc(title)}</h1><p class="sub">${esc(situationText())}</p>
-<p class="note">Exported ${new Date().toLocaleString()} from D-III Next-Pitch Scout. Predictions are model output; counts, swings and results are real (title game, ${esc(B.game ? B.game.date : "")}).</p></header>
+<p class="note">Exported ${new Date().toLocaleString()} from D-III Next-Pitch Scout. Predictions are model output; counts and results are real game data.</p></header>
 <div class="grid2">${clean("callCard").outerHTML}${loc.outerHTML}</div>
 ${clean("reportCard").outerHTML}
 </div></body></html>`;

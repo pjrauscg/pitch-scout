@@ -1,6 +1,6 @@
 # D-III Next-Pitch Scout
 
-Predicts the next pitch type (fastball / breaking ball / offspeed) and location for a pitcher in a given
+Predicts the next pitch type (fastball / breaking ball / changeup) and location for a pitcher in a given
 situation, and writes a scouting report. Three models (logistic regression, random forest, gradient
 boosting) are trained on real MLB Statcast pitches (Max Scherzer and Clayton Kershaw, 2015–2025) and fitted
 to each D-III pitcher's arsenal and command.
@@ -12,9 +12,10 @@ to each D-III pitcher's arsenal and command.
 | `predict.py` | Command-line predictor and scouting report. Works right away using the trained models in `app/`. |
 | `serve.py` | Opens the interactive scouting tool (`app/index.html`) in your browser. |
 | `train.py` | Retrains every model from the CSVs in `data/` and rewrites `app/model_bundle.json` (5–15 min). |
-| `scouting_stats.py` | Counts real hitter and pitcher count tendencies from the D-III game and adds them to the bundle (seconds; `train.py` runs it too). |
+| `tree_models.py` | Standalone random forest + gradient boosting for pitch class and location: trains, tests, shows what drives them (`--show-tree` prints a small tree as rules). |
+| `scouting_stats.py` | Counts each D-III pitcher's real count tendencies from game data and adds them to the bundle (seconds; `train.py` runs it too). |
 | `my_pitchers.json` | Your own pitchers: name, hand, pitches, usage %, velo. |
-| `data/` | Scherzer and Kershaw Statcast files, and the 2026 D-III title game (Denison vs. Endicott). |
+| `data/` | Scherzer and Kershaw Statcast files, and pitch-by-pitch game data for the D-III pitchers. |
 | `extras/` | The scripts that built the D-III game file and its *estimated* tracking columns. |
 | `outputs/` | Heatmap images from `predict.py --plot`. |
 
@@ -59,10 +60,8 @@ python predict.py --pitcher "Brady Stuart" --count 1-2 --batter R --outs 1 --pre
 python predict.py --pitcher "Devin Parker" --report --plot
 python predict.py --name "Jake Miller" --throws L --strike 62 --arsenal FF:55:86,SL:30:76,CH:15:78
 python predict.py --pitcher Stuart --count 3-1 --prev FB:ball --trust 0.5   # lean harder on MLB patterns
-python predict.py --pitcher Stuart --hitter "Jack Rollo"   # report + opposing lineup + matchup plan
-python predict.py --pitcher "Example Lefty" --report --opp END   # pick the opposing lineup (DEN or END)
 python serve.py                                     # web tool at http://localhost:8000
-python scouting_stats.py                            # refresh hitter/pitcher count tendencies only
+python scouting_stats.py                            # refresh the pitchers' real count tendencies only
 python train.py                                     # retrain
 ```
 
@@ -71,13 +70,9 @@ python train.py                                     # retrain
 - **Pitcher count tendencies (real):** strike %, called strikes, swing rate, whiffs per swing and balls in play for
   the first pitch, hitter-ahead, even, pitcher-ahead, full and two-strike counts, plus how often he works ahead,
   his two-strike putaway rate and how many batters reach three balls.
-- **Predicted pitch mix by count (model):** fastball / breaking / offspeed for every count, vs right- and left-handed hitters.
-- **Opposing hitters (real):** each hitter's swing rate, first-pitch swing rate, whiffs per swing, two-strike whiffs
-  and results. Endicott's batting sides aren't in the play-by-play, so they show as `?`.
-- **Matchup plan:** pick a hitter (click his name on the web page, or `--hitter`) to see a plan that combines his
-  real count tendencies with the model's pitch call for this pitcher in the same counts.
-
-Everything marked "real" comes from one game (5–24 pitches per hitter), so read it as hints.
+- **Predicted pitch mix by count (model):** fastball / breaking ball / changeup for every count, vs right- and left-handed hitters.
+Real count tendencies rest on small samples (5–109 game pitches per pitcher), so read them as hints.
+The changeup class also covers splitters.
 
 The report has a second tab, **Situational practice**: the three situations from Little League University's
 "Situational Hitting 101" (hit-and-run; runner on 2nd, no outs; runner on 3rd, fewer than 2 outs with the infield
@@ -85,7 +80,7 @@ back or in). Each card gives the hitter's job and approach, what this pitcher is
 state, and a 10-pitch practice round with scoring.
 
 On the web page, **Save as PDF** opens the print dialog with a print layout, and **Download report (.html)**
-saves a single file (prediction, heatmap, report and the selected matchup) you can email or open anywhere.
+saves a single file (prediction, heatmap and both report tabs) you can email or open anywhere.
 Under the heatmap, **Throw a pitch** / **Throw 10** animate pitches drawn from the current prediction
 (the flight path is illustrative, not tracked movement).
 
@@ -116,7 +111,7 @@ Pitchers added on the page and video charts are saved in each visitor's browser,
 Open **Chart pitches from video →** on the web tool (or `http://localhost:8000/chart.html`). The video plays in
 your browser; nothing is uploaded and no paid service is used.
 
-1. Choose the video, the pitcher (title-game pitchers link to the play-by-play), the camera angle, and the frame rate
+1. Choose the video, the pitcher (D-III pitchers with game data link to their pitch-by-pitch record), the camera angle, and the frame rate
    the camera **recorded** at (phone slo-mo: 120 or 240).
 2. On a frame where the plate is clear, **Set plate** and click its two front corners (17 in): that's the ruler for location.
 3. For each pitch: step to the release frame and press **R**, step to where the ball reaches the glove and press **A**,
@@ -130,7 +125,7 @@ Speed accuracy is about ±1 frame: roughly ±6 mph at 30 fps, ±3 at 60, ±1–2
 
 Edit `my_pitchers.json` (copy the example block). They appear in `--list`, in interactive mode, and can be
 used with `--pitcher`. Usage percentages are rescaled to 100. Leave `strike_pct` as `null` to use the D-III
-title-game average. Pitchers you add inside the web page are saved in that browser only.
+pitchers' average. Pitchers you add inside the web page are saved in that browser only.
 
 ## Add more MLB training pitchers
 
@@ -150,7 +145,7 @@ title-game average. Pitchers you add inside the web page are saved in that brows
   what the full MLB patterns would say, but read those swings as hints.
 - **Arsenals:** only Brady Stuart's is publicly reported. The other D-III arms use typical right-hander mixes.
   Correia, Bagshaw and Pappalardo are assumed right-handed.
-- **`data/d3_title_game_ESTIMATED_tracking.csv` is simulated**, not measured. No tracking system recorded that
-  game, and every estimated column is listed in its `estimated_fields` column. The models never train on it.
+- **`data/d3_title_game_ESTIMATED_tracking.csv` is simulated**, not measured. No tracking system recorded those
+  pitches, and every estimated column is listed in its `estimated_fields` column. The models never train on it.
 - The biggest upgrade is charting your own pitchers' pitch types: the models do well once they've seen a
   pitcher's own pitches.

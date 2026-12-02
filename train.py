@@ -322,7 +322,7 @@ def command_k(target):
     return (lo + hi) / 2
 command_curve = [[round(t, 3), round(command_k(t), 3)] for t in np.arange(0.28, 0.67, 0.02)]
 
-# ---------------- 4. D-III pitchers (real title-game data) ----------------
+# ---------------- 4. D-III pitchers (real game data: command and pitch counts) ----------------
 d3 = pd.read_csv(D3, keep_default_na=False, dtype=str)
 d3["pitch_type"] = "FF"; d3["game_pk"] = "d3g3"
 for c in ["balls", "strikes", "outs_when_up", "inning", "at_bat_number", "pitch_number"]:
@@ -330,7 +330,7 @@ for c in ["balls", "strikes", "outs_when_up", "inning", "at_bat_number", "pitch_
 d3f = features(d3, "pitcher_name")
 ARSENAL = {
     "Brady Stuart":    dict(mix={"FF": .20, "SI": .252, "ST": .548}, velo={"FF": 91, "SI": 90, "ST": 80.5},
-                            src="Reported by Endicott Athletics (FB tops ~93, 2-seam ~90, slider 79-82 thrown 54.8%)"),
+                            src="Reported by his team's athletics site (FB tops ~93, 2-seam ~90, slider 79-82 thrown 54.8%)"),
     "Devin Parker":    dict(mix={"FF": .55, "SL": .30, "CH": .15}, velo={"FF": 87.5, "SL": 78, "CH": 80},
                             src="Assumed generic D-III RHP arsenal"),
     "Evan Scully":     dict(mix={"FF": .55, "SL": .30, "CH": .15}, velo={"FF": 88, "SL": 78.5, "CH": 80.5},
@@ -344,9 +344,7 @@ ARSENAL = {
     "Matt Pappalardo": dict(mix={"FF": .60, "SL": .32, "CH": .08}, velo={"FF": 87, "SL": 77.5, "CH": 79.5},
                             src="Assumed generic D-III RHP arsenal; handedness assumed R"),
 }
-TEAM = {"Brady Stuart": "Endicott", "Evan Scully": "Endicott", "Colby Correia": "Endicott",
-        "Kyan Bagshaw": "Endicott", "Matt Pappalardo": "Endicott", "Devin Parker": "Denison",
-        "Mahoney Daunic": "Denison"}
+TEAM = "D-III"   # pitchers are listed together, not by school
 pitchers = {}
 for name, a in ARSENAL.items():
     g = d3f[d3f.pitcher_name == name]
@@ -357,7 +355,7 @@ for name, a in ARSENAL.items():
     cls_mix = {c: 0.0 for c in CLASSES}
     for pt, wt in a["mix"].items(): cls_mix[CLASS_OF[pt]] += wt
     pitchers[name] = dict(
-        team=TEAM[name], arsenal=a["mix"], velo=a["velo"], arsenal_source=a["src"], class_mix=cls_mix,
+        team=TEAM, arsenal=a["mix"], velo=a["velo"], arsenal_source=a["src"], class_mix=cls_mix,
         real=dict(pitches=int(len(g)), batters=int(g.at_bat_number.nunique()),
                   strike_pct=round(1 - ball, 3), ball_pct=round(ball, 3),
                   first_pitch_strike=round(float((fp.description != "ball").mean()), 3) if len(fp) else None,
@@ -409,7 +407,7 @@ bundle = dict(version=2, tau=TAU, models=MODELS, classes=CLASSES, ref_mix={c: 1.
                   for p in PITCHERS},
               ref_zone=round(ref_zone, 3), ref_ball=round(ref_ball, 3), resid_cov=resid_cov,
               command_curve=command_curve, metrics=metrics, pitchers=pitchers, pred=pred,
-              game=game_tendencies(D3))   # real hitter / pitcher count tendencies (scouting_stats.py)
+              game=game_tendencies(D3))   # real pitcher count tendencies (scouting_stats.py)
 with open(Path(OUT) / "model_bundle.json", "w") as f:
     json.dump(bundle, f, separators=(",", ":"))
 step(f"wrote {Path(OUT) / 'model_bundle.json'}")

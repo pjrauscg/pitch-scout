@@ -1,4 +1,4 @@
-"""Real count tendencies for hitters and pitchers, from the D-III pitch-by-pitch file.
+"""Real count tendencies for each D-III pitcher, from a pitch-by-pitch file.
 
 train.py calls game_tendencies() and stores the result in app/model_bundle.json under "game".
 To refresh just these numbers without retraining (a few seconds):
@@ -81,25 +81,11 @@ def _pa_results(g):
 
 
 def game_tendencies(path):
+    """Per-pitcher count tendencies and pitch log from a pitch-by-pitch file. Only pitcher data is kept."""
     d = pd.read_csv(path, keep_default_na=False, dtype=str)
     d["pitch_number"] = d.pitch_number.astype(int)
     d["at_bat_number"] = d.at_bat_number.astype(int)
-    home, away = d.home_team.iloc[0], d.away_team.iloc[0]
-    d["bat_team"] = d.inning_topbot.map({"Top": away, "Bot": home})
     d = _pitch_flags(d)
-
-    hitters = {}
-    for (team, name), g in d.groupby(["bat_team", "batter_name"]):
-        sides = sorted(set(g.stand) - {""})
-        sw = int(g.swing.sum())
-        fp = g[g.pitch_number == 1]
-        hitters[name] = dict(
-            team=team, first_ab=int(g.at_bat_number.min()), bats=sides[0] if len(sides) == 1 else ("S" if len(sides) > 1 else None),
-            pitches=int(len(g)), swing=_rate(sw, len(g)), whiff=_rate(int(g.whiff.sum()), sw),
-            first_swing=_rate(int(fp.swing.sum()), len(fp)), first_n=int(len(fp)),
-            called_k_share=_rate(int(g.called.sum()), len(g)),
-            pitches_per_pa=round(len(g) / max(g.at_bat_number.nunique(), 1), 2),
-            groups=_by_group(g), **_pa_results(g))
 
     pitchers = {}
     for name, g in d.groupby("pitcher_name"):
@@ -117,25 +103,19 @@ def game_tendencies(path):
             pitches_per_pa=round(n / max(res["pa"], 1), 2),
             swing_against=_rate(int(g.swing.sum()), n), whiff_against=_rate(int(g.whiff.sum()), int(g.swing.sum())))
 
-    # every pitch, in order, per pitcher: lets the video charting page line clips up with the play-by-play
+    # every pitch, in order, per pitcher: lets the video charting page line clips up with the pitch-by-pitch record
     pitch_log = {}
     for name, g in d.sort_values(["at_bat_number", "pitch_number"]).groupby("pitcher_name", sort=False):
         pitch_log[name] = [dict(ab=int(r.at_bat_number), pn=int(r.pitch_number), balls=int(r.balls), strikes=int(r.strikes),
-                                desc=r.description, batter=r.batter_name, inning=int(r.inning), event=r.events or None)
+                                desc=r.description, inning=int(r.inning), event=r.events or None)
                            for r in g.itertuples()]
 
-    teams = {}
-    for team, g in d.groupby("bat_team"):
-        teams[team] = dict(pitches=int(len(g)), groups=_by_group(g), swing=_rate(int(g.swing.sum()), len(g)),
-                           whiff=_rate(int(g.whiff.sum()), int(g.swing.sum())),
-                           first_swing=_rate(int(g[g.pitch_number == 1].swing.sum()), int((g.pitch_number == 1).sum())))
-    return dict(source=Path(path).name, date=d.game_date.iloc[0], home=home, away=away,
-                group_labels={k: lab for k, lab, _ in GROUPS} | {"two": "Two strikes (any)"},
-                hitters=hitters, pitchers=pitchers, teams=teams, pitch_log=pitch_log)
+    return dict(group_labels={k: lab for k, lab, _ in GROUPS} | {"two": "Two strikes (any)"},
+                pitchers=pitchers, pitch_log=pitch_log)
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description="Add real hitter/pitcher count tendencies to the model bundle.")
+    ap = argparse.ArgumentParser(description="Add real pitcher count tendencies to the model bundle.")
     ap.add_argument("--d3", default=str(ROOT / "data" / "d3_title_game_pitch_by_pitch.csv"))
     ap.add_argument("--bundle", default=str(ROOT / "app" / "model_bundle.json"))
     a = ap.parse_args()
@@ -145,4 +125,4 @@ if __name__ == "__main__":
     with open(a.bundle, "w") as f:
         json.dump(bundle, f, separators=(",", ":"))
     G = bundle["game"]
-    print(f"Added count tendencies for {len(G['hitters'])} hitters and {len(G['pitchers'])} pitchers to {a.bundle}")
+    print(f"Added count tendencies for {len(G['pitchers'])} pitchers to {a.bundle}")

@@ -167,7 +167,7 @@ ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14
 const PT_NAME = { FF: "4-seam fastball", SI: "Sinker / 2-seam", FC: "Cutter", SL: "Slider", ST: "Sweeper", CU: "Curveball",
   KC: "Knuckle curve", SV: "Slurve", CH: "Changeup", FS: "Splitter" };
 const PT_CLASS = { FF: "FB", SI: "FB", FC: "FB", ST: "BRK", SL: "BRK", CU: "BRK", KC: "BRK", SV: "BRK", CH: "OFF", FS: "OFF" };
-const CLS_NAME = { FB: "Fastball", BRK: "Breaking ball", OFF: "Offspeed" };
+const CLS_NAME = { FB: "Fastball", BRK: "Breaking ball", OFF: "Changeup" };
 const DESC = { ball: "Ball", called_strike: "Called strike", swinging_strike: "Swinging strike", foul: "Foul", hit_into_play: "In play", hit_by_pitch: "Hit by pitch" };
 const LANDMARK_FT = { glove: 57.0, plate: 54.5 };   // from release (~6 ft extension off a 60.5 ft mound)
 const PLATE_FT = 17 / 12;
@@ -381,8 +381,8 @@ function seg(id, opts, get, set) {
 }
 function renderSetup() {
   const sel = el("pitcherSel");
-  sel.innerHTML = `<option value="">Someone else (not in the title game)</option>` +
-    Object.keys(LOGS).sort().map(n => `<option value="${esc(n)}">${esc(n)} (title game, ${LOGS[n].length} pitches)</option>`).join("");
+  sel.innerHTML = `<option value="">Someone else</option>` +
+    Object.keys(LOGS).sort().map(n => `<option value="${esc(n)}">${esc(n)} (${LOGS[n].length} game pitches on record)</option>`).join("");
   sel.value = C.pitcher;
   el("pnameWrap").hidden = !!C.pitcher; el("pname").value = C.name;
   seg("throws", [["R", "Right"], ["L", "Left"]], () => C.throws, v => { C.throws = v; store.save(); renderSetup(); });
@@ -421,7 +421,7 @@ el("cancel").onclick = cancelMarking;
 
 function linkLabel(i) {
   const r = (LOGS[C.pitcher] || [])[i]; if (!r) return "";
-  return `#${i + 1} · inn ${r.inning} · ${r.batter} · ${r.balls}-${r.strikes} · ${DESC[r.desc] || r.desc}`;
+  return `#${i + 1} · inn ${r.inning} · ${r.balls}-${r.strikes} · ${DESC[r.desc] || r.desc}`;
 }
 function renderLog() {
   const log = LOGS[C.pitcher] || [];
@@ -494,11 +494,11 @@ el("csv").onclick = () => {
   if (!C.pitches.length) return msg("Nothing charted yet.");
   const name = C.pitcher || C.name || "", log = LOGS[C.pitcher] || [];
   const cols = ["pitcher_name", "p_throws", "chart_pitch", "pitch_type", "release_speed", "speed_error_mph", "plate_x", "plate_z",
-    "release_frame", "arrival_frame", "camera_fps", "file_fps", "arrival_landmark", "camera_view", "at_bat_number", "pitch_number", "balls", "strikes", "description", "batter_name", "video_file"];
+    "release_frame", "arrival_frame", "camera_fps", "file_fps", "arrival_landmark", "camera_view", "at_bat_number", "pitch_number", "balls", "strikes", "description", "video_file"];
   const q = v => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
   const lines = [cols.join(",")].concat(C.pitches.map(p => { const r = p.link != null ? log[p.link] : null;
     return [name, C.throws, p.id, p.type, p.velo.toFixed(1), p.err.toFixed(1), p.x == null ? "" : p.x.toFixed(2), p.z == null ? "" : p.z.toFixed(2),
-      p.release, p.arrival, C.capFps, C.fileFps, C.landmark, C.view, r && r.ab, r && r.pn, r && r.balls, r && r.strikes, r && r.desc, r && r.batter, C.fileName].map(q).join(","); }));
+      p.release, p.arrival, C.capFps, C.fileFps, C.landmark, C.view, r && r.ab, r && r.pn, r && r.balls, r && r.strikes, r && r.desc, C.fileName].map(q).join(","); }));
   const url = URL.createObjectURL(new Blob([lines.join("\n") + "\n"], { type: "text/csv" }));
   const a = document.createElement("a"); a.href = url; a.download = `video_chart_${(name || "pitcher").replace(/[^\w]+/g, "_")}.csv`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);

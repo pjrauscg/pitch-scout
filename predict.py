@@ -22,7 +22,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent
 CLS = ["FB", "BRK", "OFF"]
-CLS_NAME = {"FB": "Fastball", "BRK": "Breaking ball", "OFF": "Offspeed"}
+CLS_NAME = {"FB": "Fastball", "BRK": "Breaking ball", "OFF": "Changeup"}
 PT_NAME = {"FF": "4-seam fastball", "SI": "Sinker / 2-seam", "FC": "Cutter", "ST": "Sweeper", "SL": "Slider",
            "CU": "Curveball", "KC": "Knuckle curve", "SV": "Slurve", "CH": "Changeup", "FS": "Splitter"}
 PT_CLASS = {"FF": "FB", "SI": "FB", "FC": "FB", "ST": "BRK", "SL": "BRK", "CU": "BRK", "KC": "BRK", "SV": "BRK",
@@ -166,7 +166,7 @@ def show_prediction(bundle, pitcher, st, tau):
     xs, zs, D = density_grid(bundle, pitcher, ens, loc)
     side = "1B side" if loc[cls][0] > 0 else "3B side"
     prev = "first pitch" if st["prevc"] == "none" else \
-        f"after {'an' if st['prevc'] == 'OFF' else 'a'} {CLS_NAME[st['prevc']].lower()} pitch ({st['prevr']})"
+        f"after a {CLS_NAME[st['prevc']].lower()} ({st['prevr']})"
     runners = ", ".join(b for b, on in zip(["1st", "2nd", "3rd"], st["runners"]) if on == "1") or "bases empty"
     print()
     print(f"  {pitcher['name']} ({pitcher['throws']}HP, {pitcher['team']})")
@@ -195,7 +195,7 @@ def show_report(bundle, pitcher, tau):
     print("  " + "═" * 70)
     print("  Arsenal: " + " · ".join(f"{PT_NAME[t]} {pct(w)} ({pitcher['velo'][t]} mph)" for t, w in pitcher["arsenal"].items()))
     if R:
-        print(f"  Title game (real): {R['pitches']} pitches, {R['batters']} batters, {pct(R['strike_pct'])} strikes, "
+        print(f"  Real game data: {R['pitches']} pitches, {R['batters']} batters, {pct(R['strike_pct'])} strikes, "
               f"first-pitch strikes {pct(R['first_pitch_strike']) if R['first_pitch_strike'] is not None else '–'}, "
               f"{R['whiffs']} whiffs, K {R['k']}, BB+HBP {R['bb'] + R['hbp']}, H {R['hits']}")
     else:
@@ -233,134 +233,31 @@ def show_report(bundle, pitcher, tau):
 
 
 # ---------------------------------------------------------------- real count tendencies (scouting_stats.py)
-TEAM_FULL = {"DEN": "Denison", "END": "Endicott"}
 GROUP_ORDER = ["first", "hitter", "even", "pitcher", "full", "two"]
-GROUP_COUNTS = {"first": ["0-0"], "hitter": ["1-0", "2-0", "3-0", "2-1", "3-1"], "even": ["1-1", "2-2"],
-                "pitcher": ["0-1", "0-2", "1-2"], "full": ["3-2"], "two": ["0-2", "1-2", "2-2", "3-2"]}
 
 
 def fmt(r):
     return "–" if r is None else pct(r)
 
 
-def opponent_code(bundle, pitcher, opp=None):
-    teams = list(bundle["game"]["teams"])
-    if opp:
-        return opp.upper()
-    own = next((c for c, n in TEAM_FULL.items() if n == pitcher["team"]), None)
-    return next((t for t in teams if t != own), teams[0])
-
-
-def lineup(G, team):
-    return sorted((n for n, h in G["hitters"].items() if h["team"] == team), key=lambda n: G["hitters"][n]["first_ab"])
-
-
-def describe_spot(x, z, side):
-    away = x > 0 if side == "R" else x < 0
-    horiz = "over the middle" if abs(x) < 0.35 else ("away" if away else "inside")
-    vert = "low" if z < 2.1 else "up" if z > 3.0 else "middle-height"
-    return f"{vert}, {horiz}" if horiz == "over the middle" else f"{vert} and {horiz}"
-
-
-def show_game_counts(bundle, pitcher, opp=None, hitter=None, st=None, tau=0.1):
+def show_game_counts(bundle, pitcher):
+    """The pitcher's real count tendencies from game data (not available for pitchers you add)."""
     G = bundle.get("game")
-    if not G:
-        print("  (No hitter data in this bundle. Run `python scouting_stats.py` to add it.)\n")
+    PC = G["pitchers"].get(pitcher["name"]) if G and not pitcher.get("custom") else None
+    if not PC:
+        if not pitcher.get("custom"):
+            print("  (No real count data in this bundle. Run `python scouting_stats.py` to add it.)\n")
         return
     labels = G["group_labels"]
-    PC = G["pitchers"].get(pitcher["name"]) if not pitcher.get("custom") else None
-    if PC:
-        print(f"  PITCHER COUNT TENDENCIES (real, title game, {PC['pitches']} pitches)")
-        print(f"  Pitches thrown ahead in the count {fmt(PC['ahead_share'])} · behind {fmt(PC['behind_share'])} · "
-              f"two-strike putaway {fmt(PC['putaway'])} ({round((PC['putaway'] or 0) * PC['reached_two'])} K of "
-              f"{PC['reached_two']}) · PAs reaching 3 balls {fmt(PC['three_ball_pa'])} · {PC['pitches_per_pa']} pitches/PA")
-        print(f"  {'Situation':<42}{'Pitches':>8}{'Strike %':>10}{'Called K':>10}{'Whiff %':>9}{'In play':>9}")
-        for k in GROUP_ORDER:
-            g = PC["groups"][k]
-            print(f"  {labels[k]:<42}{g['n']:>8}{fmt(g['strike']):>10}{fmt(g['called']):>10}{fmt(g['whiff']):>9}{fmt(g['inplay']):>9}")
-        print("  (Whiff % is per swing. Strike % counts everything that wasn't a ball.)\n")
-
-    team = opponent_code(bundle, pitcher, opp)
-    T = G["teams"].get(team)
-    if not T:
-        sys.exit(f"--opp should be one of {', '.join(G['teams'])}")
-    names = lineup(G, team)
-    print(f"  OPPOSING HITTERS: {TEAM_FULL.get(team, team)} (real, title game)  "
-          f"team swing {fmt(T['swing'])}, whiff {fmt(T['whiff'])}, first-pitch swing {fmt(T['first_swing'])}")
-    print(f"  {'Hitter':<22}{'Bats':>5}{'PA':>4}{'P/PA':>6}{'Swing':>7}{'1st-pitch':>10}{'Whiff':>7}{'2K whiff':>9}{'K':>3}{'BB':>4}{'H':>3}")
-    for n in names:
-        h = G["hitters"][n]
-        print(f"  {n:<22}{h['bats'] or '?':>5}{h['pa']:>4}{h['pitches_per_pa']:>6}{fmt(h['swing']):>7}{fmt(h['first_swing']):>10}"
-              f"{fmt(h['whiff']):>7}{fmt(h['groups']['two']['whiff']):>9}{h['k']:>3}{h['bb'] + h['hbp']:>4}{h['hits']:>3}")
-    print("  (Bats '?' = batting side not recorded in the play-by-play.)\n")
-
-    if hitter:
-        match = [n for n in G["hitters"] if n.lower() == hitter.lower()] or \
-                [n for n in G["hitters"] if hitter.lower() in n.lower()]
-        if not match:
-            sys.exit(f"No hitter matching {hitter!r}. Hitters: {', '.join(sorted(G['hitters']))}")
-        show_matchup(bundle, pitcher, match[0], st, tau)
-
-
-def show_matchup(bundle, pitcher, name, st, tau):
-    G = bundle["game"]; H = G["hitters"][name]; team = G["teams"][H["team"]]
-    side = H["bats"] if H["bats"] in ("R", "L") else st["batter"]
-    T = tendencies(bundle, pitcher, tau)
-    mix = lambda g: np.mean([T[(c, side)] for c in GROUP_COUNTS[g]], axis=0)
-    art = lambda c: "an" if c == "OFF" else "a"
-    lc = lambda c: CLS_NAME[c].lower()
-    R = pitcher.get("real"); PC = G["pitchers"].get(pitcher["name"]) if not pitcher.get("custom") else None
-    print(f"  MATCHUP: {name} ({H['bats'] or '?'}, {TEAM_FULL.get(H['team'], H['team'])}) vs {pitcher['name']}")
-    if H["bats"] not in ("R", "L"):
-        print(f"  Batting side isn't in the play-by-play, so this uses --batter {st['batter']}.")
-    plan = []
-    v = mix("first"); c0 = CLS[int(np.argmax(v))]
-    fps = R["first_pitch_strike"] if R else None
-    swung = round((H["first_swing"] or 0) * H["first_n"])
-    s = f"First pitch: model expects {art(c0)} {lc(c0)} ({pct(v.max())})"
-    s += f"; {pitcher['name']} threw strike one to {pct(fps)} of hitters" if fps is not None else ""
-    s += f". {name} swung at {swung} of {H['first_n']} first pitches."
-    if fps is not None and fps >= 0.65 and (H["first_swing"] or 0) <= 0.34:
-        s += " He's been taking strike one from a pitcher who throws it: be ready to swing at a first-pitch strike."
-    elif fps is not None and fps < 0.55:
-        s += " Strike one isn't automatic from this pitcher; fine to take until he shows one."
-    plan.append(s)
-    fbh = mix("hitter")[0]
-    g = H["groups"]["hitter"]
-    s = f"Hitter's counts: the model has {pitcher['name']} throwing the fastball {pct(fbh)} (overall {pct(pitcher['class_mix']['FB'])}). "
-    s += f"{name} swung at {fmt(g['swing'])} of pitches when ahead ({g['n']} pitches)." if g["n"] else f"{name} never got ahead in the count."
-    s += " Sit fastball when ahead." if fbh - pitcher["class_mix"]["FB"] > 0.05 else \
-        " He doesn't lean on the fastball when behind; hunt a zone, not a pitch type."
-    plan.append(s)
-    v = mix("two"); c2 = CLS[int(np.argmax(v))]
-    st2 = dict(st, count="0-2", prevc="FB", prevr="called", runners="000", batter=side)
-    _, _, loc = predict(bundle, pitcher, st2, tau)
-    where = describe_spot(*loc[c2], side)
-    g = H["groups"]["two"]
-    s = f"Two strikes: expect {art(c2)} {lc(c2)} ({pct(v.max())}), aimed {where}."
-    if PC:
-        s += f" He struck out {round((PC['putaway'] or 0) * PC['reached_two'])} of {PC['reached_two']} hitters who reached two strikes."
-    s += f" {name} whiffed on {fmt(g['whiff'])} of two-strike swings and struck out {H['k']} time{'' if H['k'] == 1 else 's'} in {H['pa']} PA."
-    s += f" Shorten up and spoil the {lc(c2)} {where}." if (g["whiff"] or 0) >= 0.25 else " He has made contact with two strikes; keep that approach."
-    plan.append(s)
-    if H["whiff"] is not None and team["whiff"] is not None:
-        plan.append(f"Overall: swung at {pct(H['swing'])} of pitches and missed {pct(H['whiff'])} of swings, vs "
-                    f"{pct(team['swing'])} and {pct(team['whiff'])} for {TEAM_FULL.get(H['team'], H['team'])}.")
-    plan.append(f"Title game: {H['hits']} H in {H['pa']} PA, {H['bb'] + H['hbp']} BB/HBP, {H['k']} K. "
-                f"Small sample ({H['pitches']} pitches in one game): treat these as hints.")
-    for p_ in plan:
-        print("  • " + p_)
-    print()
-    print(f"  {'Situation':<42}{'His swing':>10}{'His whiff':>11}   Model vs {'RHB' if side == 'R' else 'LHB'}")
+    print(f"  PITCHER COUNT TENDENCIES (real game data, {PC['pitches']} pitches)")
+    print(f"  Pitches thrown ahead in the count {fmt(PC['ahead_share'])} · behind {fmt(PC['behind_share'])} · "
+          f"two-strike putaway {fmt(PC['putaway'])} ({round((PC['putaway'] or 0) * PC['reached_two'])} K of "
+          f"{PC['reached_two']}) · PAs reaching 3 balls {fmt(PC['three_ball_pa'])} · {PC['pitches_per_pa']} pitches/PA")
+    print(f"  {'Situation':<42}{'Pitches':>8}{'Strike %':>10}{'Called K':>10}{'Whiff %':>9}{'In play':>9}")
     for k in GROUP_ORDER:
-        g = H["groups"][k]; m = mix(k)
-        swing = f"{fmt(g['swing'])} ({g['n']})"
-        model = f"FB {pct(m[0])} / BRK {pct(m[1])} / OFF {pct(m[2])}"
-        print(f"  {G['group_labels'][k]:<42}{swing:>10}{fmt(g['whiff']):>11}   {model}")
-    print("  At-bats:")
-    for line in H["lines"]:
-        print(f"    - {line}")
-    print()
+        g = PC["groups"][k]
+        print(f"  {labels[k]:<42}{g['n']:>8}{fmt(g['strike']):>10}{fmt(g['called']):>10}{fmt(g['whiff']):>9}{fmt(g['inplay']):>9}")
+    print("  (Whiff % is per swing. Strike % counts everything that wasn't a ball.)\n")
 
 
 def save_plot(pitcher, st, ens, loc, grid, out_dir):
@@ -492,8 +389,6 @@ def main():
     ap.add_argument("--tto", type=int, default=1, choices=[1, 2, 3], help="time through the order")
     ap.add_argument("--trust", type=float, help="trust in MLB situational patterns, 0-1 (default: tested value)")
     ap.add_argument("--report", action="store_true", help="also print the full scouting report")
-    ap.add_argument("--opp", help="opposing lineup for the report: DEN or END (default: the other team)")
-    ap.add_argument("--hitter", help="add a matchup plan for this hitter to the report (implies --report)")
     ap.add_argument("--plot", action="store_true", help="save a location heatmap PNG to outputs/")
     ap.add_argument("--out", default=str(ROOT / "outputs"))
     a = ap.parse_args()
@@ -537,9 +432,9 @@ def main():
     _, ens, loc, grid = show_prediction(bundle, pitcher, st, tau)
     if a.plot:
         save_plot(pitcher, st, ens, loc, grid, a.out)
-    if a.report or a.hitter:
+    if a.report:
         show_report(bundle, pitcher, tau)
-        show_game_counts(bundle, pitcher, a.opp, a.hitter, st, tau)
+        show_game_counts(bundle, pitcher)
 
 
 if __name__ == "__main__":
