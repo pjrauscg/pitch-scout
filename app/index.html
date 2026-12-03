@@ -240,7 +240,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
         <div class="big" id="callName">–</div>
         <div class="sub" id="callDetail"></div>
       </div>
-      <div class="scroll"><table id="modelTable" aria-label="Probability by model"></table></div>
+      <div class="scroll"><table id="modelTable" aria-label="Chance of each pitch"></table></div>
       <p class="note" id="arsenalNote"></p>
     </section>
     <section class="card" id="locCard" aria-label="Location prediction">
@@ -327,7 +327,6 @@ const CLS_NAME = { FB: "Fastball", BRK: "Breaking ball", OFF: "Changeup" };
 const PT_NAME = { FF: "4-seam fastball", SI: "Sinker / 2-seam", FC: "Cutter", ST: "Sweeper", SL: "Slider", CU: "Curveball",
   KC: "Knuckle curve", SV: "Slurve", CH: "Changeup", FS: "Splitter" };
 const PT_CLASS = { FF: "FB", SI: "FB", FC: "FB", ST: "BRK", SL: "BRK", CU: "BRK", KC: "BRK", SV: "BRK", CH: "OFF", FS: "OFF" };
-const MODEL_SHORT = { "Multinomial logistic": "Logistic regression", "Random forest": "Random forest", "Gradient boosting": "Gradient boosting" };
 const SZ = { top: 3.42, bot: 1.59, half: 0.83 };
 const S = { pitcher: "Brady Stuart", stand: "R", balls: 1, strikes: 2, outs: 1, r: [0, 0, 0], prevc: "BRK", prevr: "whiff", tto: 2, tau: 0.2 };
 let B = null;
@@ -581,10 +580,8 @@ function renderCall(P) {
   const [mx, mz] = P.loc[cls];
   el("callDetail").innerHTML = (pt ? `Most likely ${PT_NAME[pt]}${velo ? `, about <span class="num">${velo}</span> mph` : ""}` : "") +
     `<br>Aim point: <span class="num">${Math.abs(mx).toFixed(1)} ft ${mx < 0 ? "toward 3B side" : "toward 1B side"}, ${mz.toFixed(1)} ft high</span>`;
-  const head = `<tr><th>Model</th>${CLS.map(c => `<th><span class="swatch" style="background:var(--${c.toLowerCase()})"></span>${CLS_NAME[c]}</th>`).join("")}</tr>`;
-  const rows = B.models.map((m, i) => [MODEL_SHORT[m], P.models[i], ""]).concat([["Ensemble (average)", P.ens, "ens"]]);
-  el("modelTable").innerHTML = head + rows.map(([n, v, c]) =>
-    `<tr class="${c}"><td>${n}</td>${v.map((x, j) => `<td><div class="cellbar"><div class="bar"><i style="width:${x * 100}%;background:var(--${CLS[j].toLowerCase()})"></i></div><span class="num">${pct(x)}</span></div></td>`).join("")}</tr>`).join("");
+  el("modelTable").innerHTML = CLS.map((c, j) => `<tr><td><span class="swatch" style="background:var(--${c.toLowerCase()})"></span>${CLS_NAME[c]}</td>` +
+    `<td><div class="cellbar"><div class="bar"><i style="width:${P.ens[j] * 100}%;background:var(--${c.toLowerCase()})"></i></div><span class="num">${pct(P.ens[j])}</span></div></td></tr>`).join("");
   const ars = Object.entries(p.arsenal).map(([t, w]) => `${PT_NAME[t]} ${pct(w)} (${p.velo[t]} mph)`).join(" · ");
   el("arsenalNote").textContent = `Arsenal: ${ars}. ${p.arsenal_source}.` + (p.throws === "L" ? " Left-handed: predictions mirror the right-handed patterns." : "");
 }
